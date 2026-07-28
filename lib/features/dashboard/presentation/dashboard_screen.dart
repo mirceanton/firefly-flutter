@@ -55,7 +55,7 @@ class DashboardScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.xxl),
                 SectionKicker(
                   'Accounts',
-                  subtitle: 'tap to add · swipe for quick entry',
+                  subtitle: 'tap for details · swipe for quick entry',
                 ),
                 const SizedBox(height: AppSpacing.md),
                 if (accounts.isEmpty)
@@ -307,17 +307,7 @@ class _SwipeableAccountRowState extends State<_SwipeableAccountRow> {
               child: GestureDetector(
                 onHorizontalDragUpdate: _onDragUpdate,
                 onHorizontalDragEnd: _onDragEnd,
-                onTap: () => _openQuickAdd(
-                  TransactionTypeProperty.withdrawal,
-                  locked: false,
-                ),
-                // Quick-add owns the tap per the redesign, so long-press is
-                // the only way left to reach the account's own detail page
-                // (balance history, full transaction list) — preserves a
-                // pre-existing feature that would otherwise become
-                // unreachable.
-                onLongPress: () =>
-                    context.push('/accounts/${widget.account.id}'),
+                onTap: () => context.push('/accounts/${widget.account.id}'),
                 child: Container(
                   color: colors.surface,
                   padding: const EdgeInsets.symmetric(

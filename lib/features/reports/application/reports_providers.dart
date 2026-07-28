@@ -1,73 +1,23 @@
 import 'package:dio/dio.dart';
 import 'package:firefly_api_client/firefly_api_client.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
+import '../../../core/utils/date_period.dart';
 import '../../accounts/domain/balance_point.dart';
 
-enum ReportPeriod {
-  lastDay('Last day'),
-  last7Days('Last 7 days'),
-  weekToDate('Week to date'),
-  last30Days('Last 30 days'),
-  monthToDate('Month to date'),
-  last365Days('Last 365 days'),
-  yearToDate('Year to date');
+export '../../../core/utils/date_period.dart' show DatePeriod;
 
-  const ReportPeriod(this.label);
+final reportPeriodProvider = NotifierProvider<ReportPeriodNotifier, DatePeriod>(
+  ReportPeriodNotifier.new,
+);
 
-  final String label;
-
-  DateTimeRange range() {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    switch (this) {
-      case ReportPeriod.lastDay:
-        return DateTimeRange(
-          start: today.subtract(const Duration(days: 1)),
-          end: today,
-        );
-      case ReportPeriod.last7Days:
-        return DateTimeRange(
-          start: today.subtract(const Duration(days: 7)),
-          end: today,
-        );
-      case ReportPeriod.weekToDate:
-        final monday = today.subtract(Duration(days: today.weekday - 1));
-        return DateTimeRange(start: monday, end: today);
-      case ReportPeriod.last30Days:
-        return DateTimeRange(
-          start: today.subtract(const Duration(days: 30)),
-          end: today,
-        );
-      case ReportPeriod.monthToDate:
-        return DateTimeRange(
-          start: DateTime(today.year, today.month, 1),
-          end: today,
-        );
-      case ReportPeriod.last365Days:
-        return DateTimeRange(
-          start: today.subtract(const Duration(days: 365)),
-          end: today,
-        );
-      case ReportPeriod.yearToDate:
-        return DateTimeRange(start: DateTime(today.year, 1, 1), end: today);
-    }
-  }
-}
-
-final reportPeriodProvider =
-    NotifierProvider<ReportPeriodNotifier, ReportPeriod>(
-      ReportPeriodNotifier.new,
-    );
-
-class ReportPeriodNotifier extends Notifier<ReportPeriod> {
+class ReportPeriodNotifier extends Notifier<DatePeriod> {
   @override
-  ReportPeriod build() => ReportPeriod.monthToDate;
+  DatePeriod build() => DatePeriod.monthToDate;
 
-  void set(ReportPeriod period) => state = period;
+  void set(DatePeriod period) => state = period;
 }
 
 class ReportEntry {

@@ -4,7 +4,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
+import '../../../core/utils/date_period.dart';
 import '../domain/balance_point.dart';
+
+/// The selected time window for the account detail screen's balance chart
+/// and transaction list — shared across whichever account is currently
+/// being viewed, so it's remembered like Reports' period is.
+final accountDetailPeriodProvider =
+    NotifierProvider<AccountDetailPeriodNotifier, DatePeriod>(
+      AccountDetailPeriodNotifier.new,
+    );
+
+class AccountDetailPeriodNotifier extends Notifier<DatePeriod> {
+  @override
+  DatePeriod build() => DatePeriod.last30Days;
+
+  void set(DatePeriod period) => state = period;
+}
 
 final accountByIdProvider = FutureProvider.autoDispose
     .family<AccountRead, String>((ref, id) async {
@@ -24,10 +40,16 @@ final accountByIdProvider = FutureProvider.autoDispose
 
 final accountTransactionsProvider = FutureProvider.autoDispose
     .family<List<TransactionRead>, String>((ref, id) async {
+      final range = ref.watch(accountDetailPeriodProvider).range();
       try {
         final response = await ref
             .watch(accountsApiProvider)
-            .listTransactionByAccount(id: id, limit: 100);
+            .listTransactionByAccount(
+              id: id,
+              limit: 100,
+              start: range.start.toDate(),
+              end: range.end.toDate(),
+            );
         return response.data?.data.toList() ?? [];
       } on DioException catch (e) {
         throw FireflyException.fromDioException(e);
@@ -51,14 +73,13 @@ final accountBalanceHistoryProvider = FutureProvider.autoDispose
     .family<List<BalancePoint>, String>((ref, id) async {
       final client = ref.watch(fireflyApiClientProvider);
       final account = await ref.watch(accountByIdProvider(id).future);
-      final end = DateTime.now();
-      final start = end.subtract(const Duration(days: 90));
+      final range = ref.watch(accountDetailPeriodProvider).range();
       try {
         final response = await client.dio.get<List<dynamic>>(
           '/v1/chart/account/overview',
           queryParameters: {
-            'start': start.toDate().toString(),
-            'end': end.toDate().toString(),
+            'start': range.start.toDate().toString(),
+            'end': range.end.toDate().toString(),
             'preselected': 'assets',
           },
           // Bypassing the generated method (see comment above) also bypasses

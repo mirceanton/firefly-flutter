@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../theme/design_tokens.dart';
 import '../theme/firefly_colors.dart';
+import 'accent_fab.dart';
 import 'nav_add_sheet.dart';
 
 /// Wraps the primary tab destinations (dashboard / transactions / organize /
@@ -53,7 +54,7 @@ class AdaptiveScaffold extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xl),
-                  _AddButton(size: 44, onTap: () => showNavAddSheet(context)),
+                  AccentFab(size: 44, onTap: () => showNavAddSheet(context)),
                   const SizedBox(height: AppSpacing.xl),
                   for (var i = 0; i < _destinations.length; i++)
                     _RailItem(
@@ -135,42 +136,9 @@ class AdaptiveScaffold extends StatelessWidget {
             ),
             Positioned(
               top: 0,
-              child: _AddButton(
-                size: 50,
-                onTap: () => showNavAddSheet(context),
-              ),
+              child: AccentFab(size: 50, onTap: () => showNavAddSheet(context)),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AddButton extends StatelessWidget {
-  const _AddButton({required this.size, required this.onTap});
-
-  final double size;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final onAccent = Theme.of(context).colorScheme.onPrimary;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: colors.accent,
-        borderRadius: AppRadius.largeBorder,
-        boxShadow: AppShadows.md(Theme.of(context).brightness),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: AppRadius.largeBorder,
-          onTap: onTap,
-          child: Icon(Icons.add, color: onAccent, size: size * 0.46),
         ),
       ),
     );

@@ -6,6 +6,7 @@ import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/async_value_view.dart';
+import '../../../core/widgets/period_dropdown.dart';
 import '../../../core/widgets/section_kicker.dart';
 import '../../dashboard/application/dashboard_providers.dart';
 import '../application/reports_providers.dart';
@@ -34,7 +35,10 @@ class ReportsScreen extends ConsumerWidget {
               AppSpacing.xxl,
             ),
             children: [
-              SectionKicker('Reports', trailing: const _PeriodDropdown()),
+              SectionKicker(
+                'Reports',
+                trailing: const _ReportsPeriodDropdown(),
+              ),
               const SizedBox(height: AppSpacing.xl),
               const _BalanceTrendCard(),
               const SizedBox(height: AppSpacing.xl),
@@ -65,42 +69,15 @@ class ReportsScreen extends ConsumerWidget {
   }
 }
 
-class _PeriodDropdown extends ConsumerWidget {
-  const _PeriodDropdown();
+class _ReportsPeriodDropdown extends ConsumerWidget {
+  const _ReportsPeriodDropdown();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
     final period = ref.watch(reportPeriodProvider);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border.all(color: colors.divider),
-        borderRadius: AppRadius.mediumBorder,
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<ReportPeriod>(
-          value: period,
-          isDense: true,
-          icon: Icon(
-            Icons.expand_more,
-            size: 18,
-            color: colors.text.withValues(alpha: 0.6),
-          ),
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: colors.text,
-            fontWeight: FontWeight.w600,
-          ),
-          items: [
-            for (final p in ReportPeriod.values)
-              DropdownMenuItem(value: p, child: Text(p.label)),
-          ],
-          onChanged: (p) {
-            if (p != null) ref.read(reportPeriodProvider.notifier).set(p);
-          },
-        ),
-      ),
+    return PeriodDropdown(
+      selected: period,
+      onChanged: (p) => ref.read(reportPeriodProvider.notifier).set(p),
     );
   }
 }
