@@ -1,0 +1,191 @@
+//
+// AUTO-GENERATED FILE, DO NOT MODIFY!
+//
+
+// ignore_for_file: unused_element
+import 'package:firefly_api_client/src/model/rule_trigger_keyword.dart';
+import 'package:built_value/built_value.dart';
+import 'package:built_value/serializer.dart';
+
+part 'rule_trigger_update.g.dart';
+
+/// RuleTriggerUpdate
+///
+/// Properties:
+/// * [type] 
+/// * [value] - The accompanying value the trigger responds to. This value is often mandatory, but this depends on the trigger. If the rule trigger is something like 'has any tag', submit the string 'true'.
+/// * [order] - Order of the trigger
+/// * [active] - If the trigger is active.
+/// * [stopProcessing] - When true, other triggers will not be checked if this trigger was triggered.
+@BuiltValue()
+abstract class RuleTriggerUpdate implements Built<RuleTriggerUpdate, RuleTriggerUpdateBuilder> {
+  @BuiltValueField(wireName: r'type')
+  RuleTriggerKeyword? get type;
+  // enum typeEnum {  from_account_starts,  from_account_ends,  from_account_is,  from_account_contains,  to_account_starts,  to_account_ends,  to_account_is,  to_account_contains,  amount_less,  amount_exactly,  amount_more,  description_starts,  description_ends,  description_contains,  description_is,  transaction_type,  category_is,  budget_is,  tag_is,  currency_is,  has_attachments,  has_no_category,  has_any_category,  has_no_budget,  has_any_budget,  has_no_tag,  has_any_tag,  notes_contains,  notes_starts,  notes_end,  notes_are,  no_notes,  any_notes,  source_account_is,  destination_account_is,  source_account_starts,  };
+
+  /// The accompanying value the trigger responds to. This value is often mandatory, but this depends on the trigger. If the rule trigger is something like 'has any tag', submit the string 'true'.
+  @BuiltValueField(wireName: r'value')
+  String? get value;
+
+  /// Order of the trigger
+  @BuiltValueField(wireName: r'order')
+  int? get order;
+
+  /// If the trigger is active.
+  @BuiltValueField(wireName: r'active')
+  bool? get active;
+
+  /// When true, other triggers will not be checked if this trigger was triggered.
+  @BuiltValueField(wireName: r'stop_processing')
+  bool? get stopProcessing;
+
+  RuleTriggerUpdate._();
+
+  factory RuleTriggerUpdate([void updates(RuleTriggerUpdateBuilder b)]) = _$RuleTriggerUpdate;
+
+  @BuiltValueHook(initializeBuilder: true)
+  static void _defaults(RuleTriggerUpdateBuilder b) => b;
+
+  @BuiltValueSerializer(custom: true)
+  static Serializer<RuleTriggerUpdate> get serializer => _$RuleTriggerUpdateSerializer();
+}
+
+class _$RuleTriggerUpdateSerializer implements PrimitiveSerializer<RuleTriggerUpdate> {
+  @override
+  final Iterable<Type> types = const [RuleTriggerUpdate, _$RuleTriggerUpdate];
+
+  @override
+  final String wireName = r'RuleTriggerUpdate';
+
+  Iterable<Object?> _serializeProperties(
+    Serializers serializers,
+    RuleTriggerUpdate object, {
+    FullType specifiedType = FullType.unspecified,
+  }) sync* {
+    if (object.type != null) {
+      yield r'type';
+      yield serializers.serialize(
+        object.type,
+        specifiedType: const FullType(RuleTriggerKeyword),
+      );
+    }
+    if (object.value != null) {
+      yield r'value';
+      yield serializers.serialize(
+        object.value,
+        specifiedType: const FullType(String),
+      );
+    }
+    if (object.order != null) {
+      yield r'order';
+      yield serializers.serialize(
+        object.order,
+        specifiedType: const FullType(int),
+      );
+    }
+    if (object.active != null) {
+      yield r'active';
+      yield serializers.serialize(
+        object.active,
+        specifiedType: const FullType(bool),
+      );
+    }
+    if (object.stopProcessing != null) {
+      yield r'stop_processing';
+      yield serializers.serialize(
+        object.stopProcessing,
+        specifiedType: const FullType(bool),
+      );
+    }
+  }
+
+  @override
+  Object serialize(
+    Serializers serializers,
+    RuleTriggerUpdate object, {
+    FullType specifiedType = FullType.unspecified,
+  }) {
+    return _serializeProperties(serializers, object, specifiedType: specifiedType).toList();
+  }
+
+  void _deserializeProperties(
+    Serializers serializers,
+    Object serialized, {
+    FullType specifiedType = FullType.unspecified,
+    required List<Object?> serializedList,
+    required RuleTriggerUpdateBuilder result,
+    required List<Object?> unhandled,
+  }) {
+    for (var i = 0; i < serializedList.length; i += 2) {
+      final key = serializedList[i] as String;
+      final value = serializedList[i + 1];
+      switch (key) {
+        case r'type':
+          final valueDes = serializers.deserialize(
+            value,
+            specifiedType: const FullType.nullable(RuleTriggerKeyword),
+          ) as RuleTriggerKeyword?;
+          if (valueDes == null) continue;
+          result.type = valueDes;
+          break;
+        case r'value':
+          final valueDes = serializers.deserialize(
+            value,
+            specifiedType: const FullType.nullable(String),
+          ) as String?;
+          if (valueDes == null) continue;
+          result.value = valueDes;
+          break;
+        case r'order':
+          final valueDes = serializers.deserialize(
+            value,
+            specifiedType: const FullType.nullable(int),
+          ) as int?;
+          if (valueDes == null) continue;
+          result.order = valueDes;
+          break;
+        case r'active':
+          final valueDes = serializers.deserialize(
+            value,
+            specifiedType: const FullType.nullable(bool),
+          ) as bool?;
+          if (valueDes == null) continue;
+          result.active = valueDes;
+          break;
+        case r'stop_processing':
+          final valueDes = serializers.deserialize(
+            value,
+            specifiedType: const FullType.nullable(bool),
+          ) as bool?;
+          if (valueDes == null) continue;
+          result.stopProcessing = valueDes;
+          break;
+        default:
+          unhandled.add(key);
+          unhandled.add(value);
+          break;
+      }
+    }
+  }
+
+  @override
+  RuleTriggerUpdate deserialize(
+    Serializers serializers,
+    Object serialized, {
+    FullType specifiedType = FullType.unspecified,
+  }) {
+    final result = RuleTriggerUpdateBuilder();
+    final serializedList = (serialized as Iterable<Object?>).toList();
+    final unhandled = <Object?>[];
+    _deserializeProperties(
+      serializers,
+      serialized,
+      specifiedType: specifiedType,
+      serializedList: serializedList,
+      unhandled: unhandled,
+      result: result,
+    );
+    return result.build();
+  }
+}
+

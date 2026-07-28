@@ -1,0 +1,57 @@
+import 'package:firefly_api_client/firefly_api_client.dart';
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/app_theme.dart';
+
+/// Groups with more than one split use their first split for anything that
+/// only makes sense to show once (icon, type, source/destination in list
+/// tiles) — the full breakdown is in [TransactionDetailScreen].
+TransactionSplit primarySplit(TransactionRead transaction) =>
+    transaction.attributes.transactions.first;
+
+bool isSplitTransaction(TransactionRead transaction) =>
+    transaction.attributes.transactions.length > 1;
+
+/// A split group's own title if it has one, else the (only, or first)
+/// split's description.
+String transactionTitle(TransactionRead transaction) {
+  final groupTitle = transaction.attributes.groupTitle;
+  if (groupTitle != null && groupTitle.isNotEmpty) return groupTitle;
+  return primarySplit(transaction).description;
+}
+
+/// Firefly reports withdrawal/deposit amounts as unsigned strings; sign is
+/// implied by transaction type. This applies that sign for display.
+double signedAmount(TransactionSplit split) {
+  final amount = double.tryParse(split.amount) ?? 0;
+  if (split.type == TransactionTypeProperty.withdrawal) return -amount.abs();
+  if (split.type == TransactionTypeProperty.deposit) return amount.abs();
+  return amount.abs();
+}
+
+/// Sum of every split's signed amount — the number a group's list tile
+/// should show, not just its first split's amount.
+double totalSignedAmount(TransactionRead transaction) => transaction
+    .attributes
+    .transactions
+    .fold(0.0, (sum, split) => sum + signedAmount(split));
+
+Color transactionColor(BuildContext context, TransactionSplit split) {
+  if (split.type == TransactionTypeProperty.withdrawal) return AppTheme.expense;
+  if (split.type == TransactionTypeProperty.deposit) return AppTheme.income;
+  if (split.type == TransactionTypeProperty.transfer) return AppTheme.transfer;
+  return Theme.of(context).colorScheme.onSurface;
+}
+
+IconData transactionIcon(TransactionSplit split) {
+  if (split.type == TransactionTypeProperty.withdrawal) {
+    return Icons.arrow_upward;
+  }
+  if (split.type == TransactionTypeProperty.deposit) {
+    return Icons.arrow_downward;
+  }
+  if (split.type == TransactionTypeProperty.transfer) {
+    return Icons.swap_horiz;
+  }
+  return Icons.receipt_long;
+}
