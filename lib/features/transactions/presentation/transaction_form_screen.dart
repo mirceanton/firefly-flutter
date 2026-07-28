@@ -252,6 +252,24 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
     }
   }
 
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_date),
+    );
+    if (picked != null) {
+      setState(
+        () => _date = DateTime(
+          _date.year,
+          _date.month,
+          _date.day,
+          picked.hour,
+          picked.minute,
+        ),
+      );
+    }
+  }
+
   ({
     String? sourceId,
     String? sourceName,
@@ -520,7 +538,18 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                       ),
                     ),
                   const SizedBox(height: AppSpacing.xl),
-                  _DateField(date: _date, onTap: _pickDate),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _DateField(date: _date, onTap: _pickDate),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: _TimeField(date: _date, onTap: _pickTime),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: AppSpacing.lg),
                   if (_accountLocked)
                     _LockedAccountField(
@@ -763,9 +792,71 @@ class _DateField extends StatelessWidget {
                     color: colors.text.withValues(alpha: 0.6),
                   ),
                   const SizedBox(width: AppSpacing.md),
-                  Text(
-                    DateFormat.yMMMd().format(date),
-                    style: Theme.of(context).textTheme.bodyMedium,
+                  Expanded(
+                    child: Text(
+                      DateFormat.yMMMd().format(date),
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TimeField extends StatelessWidget {
+  const _TimeField({required this.date, required this.onTap});
+
+  final DateTime date;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'TIME',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: colors.text.withValues(alpha: 0.6),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Material(
+          color: colors.surface,
+          borderRadius: AppRadius.mediumBorder,
+          child: InkWell(
+            borderRadius: AppRadius.mediumBorder,
+            onTap: onTap,
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              decoration: BoxDecoration(
+                border: Border.all(color: colors.divider),
+                borderRadius: AppRadius.mediumBorder,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.access_time,
+                    size: 18,
+                    color: colors.text.withValues(alpha: 0.6),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      DateFormat.jm().format(date),
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
                   ),
                 ],
               ),
