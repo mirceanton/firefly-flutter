@@ -54,10 +54,7 @@ class DashboardScreen extends ConsumerWidget {
               children: [
                 const _SpendHero(),
                 const SizedBox(height: AppSpacing.xxl),
-                SectionKicker(
-                  'Accounts',
-                  subtitle: 'tap for details · swipe for quick entry',
-                ),
+                const SectionKicker('Accounts'),
                 const SizedBox(height: AppSpacing.md),
                 if (accounts.isEmpty)
                   const Padding(
