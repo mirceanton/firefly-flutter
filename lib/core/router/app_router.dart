@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -15,13 +16,32 @@ import '../auth/auth_state.dart';
 import '../widgets/adaptive_scaffold.dart';
 import '../widgets/splash_screen.dart';
 
+/// Bridges `authNotifierProvider` changes to go_router's `refreshListenable`
+/// so the *same* GoRouter instance re-evaluates its redirect against
+/// whatever the current location actually is. Building the router itself
+/// from a `ref.watch(authNotifierProvider)` (the previous approach) meant
+/// Riverpod reconstructed the whole `GoRouter(...)` — routes, navigation
+/// history and all — on every auth-state change, which resets it back to
+/// `initialLocation` rather than wherever the user actually is. That silently
+/// broke the setup form: submitting sends auth state through loading then
+/// error, so the router got rebuilt twice per attempt, each time discarding
+/// the in-progress SetupScreen (and whatever error it was about to show).
+class _AuthRefreshListenable extends ChangeNotifier {
+  _AuthRefreshListenable(Ref ref) {
+    ref.listen(authNotifierProvider, (_, _) => notifyListeners());
+  }
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authNotifierProvider);
+  final refresh = _AuthRefreshListenable(ref);
+  ref.onDispose(refresh.dispose);
 
   return GoRouter(
     initialLocation: '/splash',
+    refreshListenable: refresh,
     redirect: (context, state) {
       final loc = state.matchedLocation;
+      final authState = ref.read(authNotifierProvider);
       return authState.when(
         data: (auth) {
           final authenticated = auth is Authenticated;
@@ -29,7 +49,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           if (loc == '/setup' || loc == '/splash') return '/dashboard';
           return null;
         },
-        loading: () => loc == '/splash' ? null : '/splash',
+        // Not redirecting away from '/setup' while loading matters: a
+        // connect attempt from the setup form sends the auth state through
+        // this same loading state, and redirecting to '/splash' would
+        // unmount SetupScreen mid-request — losing the error it's about to
+        // set (its `if (!mounted)` guard would just drop it) and bouncing
+        // back to a blank form with no explanation on failure.
+        loading: () => (loc == '/splash' || loc == '/setup') ? null : '/splash',
         error: (_, _) => loc == '/setup' ? null : '/setup',
       );
     },

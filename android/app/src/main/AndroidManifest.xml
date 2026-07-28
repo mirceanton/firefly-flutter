@@ -1,4 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Needed at runtime, not just for dev tooling: this app is a pure
+         REST API client. The debug/profile manifests already declare this
+         (Flutter's template assumes only debug tooling needs it), but the
+         main manifest — used for release builds too — did not, so release
+         APKs could not make any network request at all. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="firefly_flutter"
         android:name="${applicationName}"
