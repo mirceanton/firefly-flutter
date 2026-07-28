@@ -52,6 +52,17 @@ jobs:
           channel: stable
           cache: true
 
+      # First cold build downloads Gradle + AGP + Kotlin Gradle Plugin +
+      # Android SDK components from scratch and can take 10+ minutes;
+      # this caches that across runs.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle.kts', 'android/build.gradle.kts', 'android/app/build.gradle.kts') }}
+          restore-keys: gradle-${{ runner.os }}-
+
       - run: flutter pub get
       - run: flutter build apk --debug
 

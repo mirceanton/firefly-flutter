@@ -27,6 +27,14 @@ jobs:
           channel: stable
           cache: true
 
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/settings.gradle.kts', 'android/build.gradle.kts', 'android/app/build.gradle.kts') }}
+          restore-keys: gradle-${{ runner.os }}-
+
       - run: flutter pub get
 
       # Flutter's build-name must be a plain x.y.z — strip the tag's leading
