@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:firefly_api_client/firefly_api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
@@ -9,7 +10,6 @@ import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../application/tags_providers.dart';
-import 'tag_form_sheet.dart';
 
 class TagsScreen extends ConsumerWidget {
   const TagsScreen({super.key});
@@ -64,7 +64,9 @@ class _TagTile extends ConsumerWidget {
         borderRadius: AppRadius.mediumBorder,
         child: InkWell(
           borderRadius: AppRadius.mediumBorder,
-          onTap: () => showTagFormSheet(context, editing: tag),
+          onTap: () => context.push(
+            '/organize/tags/${Uri.encodeComponent(tag.attributes.tag)}',
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.lg,

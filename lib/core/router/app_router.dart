@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/accounts/presentation/account_detail_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
+import '../../features/organize/presentation/organize_item_detail_screen.dart';
 import '../../features/organize/presentation/organize_screen.dart';
 import '../../features/reports/presentation/reports_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
@@ -127,6 +128,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/organize/categories/:id',
+        builder: (context, state) => OrganizeItemDetailScreen(
+          type: OrganizeItemType.category,
+          identifier: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/organize/tags/:tag',
+        builder: (context, state) => OrganizeItemDetailScreen(
+          type: OrganizeItemType.tag,
+          identifier: state.pathParameters['tag']!,
+        ),
       ),
     ],
   );

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:firefly_api_client/firefly_api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
@@ -9,7 +10,6 @@ import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../application/categories_providers.dart';
-import 'category_form_sheet.dart';
 
 class CategoriesScreen extends ConsumerWidget {
   const CategoriesScreen({super.key});
@@ -67,7 +67,7 @@ class _CategoryTile extends ConsumerWidget {
         borderRadius: AppRadius.mediumBorder,
         child: InkWell(
           borderRadius: AppRadius.mediumBorder,
-          onTap: () => showCategoryFormSheet(context, editing: category),
+          onTap: () => context.push('/organize/categories/${category.id}'),
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.lg,
