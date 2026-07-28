@@ -1,8 +1,18 @@
 name: Release
 
+# GitHub only allows asset uploads to a release *before* it's published —
+# uploading to an already-published release fails with "immutable release"
+# (learned the hard way). So this triggers on the tag itself, builds
+# everything, and lets softprops/action-gh-release create + publish the
+# release with assets attached in one shot — the same goreleaser-style flow
+# as `git tag vX && git push origin vX`. `gh release create vX` (or the
+# GitHub UI's "create a new tag" flow) also pushes the underlying tag, so it
+# triggers this the same way, as long as the release doesn't already exist
+# published without assets first.
 on:
-  release:
-    types: [published]
+  push:
+    tags:
+      - "v*"
 
 permissions:
   contents: write
@@ -40,11 +50,9 @@ jobs:
       # Flutter's build-name must be a plain x.y.z — strip the tag's leading
       # "v" (e.g. v1.2.3 -> 1.2.3). build-number just needs to be an
       # increasing integer, the run number does fine for that.
-      - name: Derive version from release tag
+      - name: Derive version from tag
         id: version
-        run: |
-          tag="${{ github.event.release.tag_name }}"
-          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
       - name: Build Android APKs (split per ABI)
         run: |
@@ -58,18 +66,18 @@ jobs:
       - name: Package release assets
         run: |
           set -euo pipefail
-          tag="${{ github.event.release.tag_name }}"
           mkdir -p dist
           for f in build/app/outputs/flutter-apk/app-*-release.apk; do
             abi=$(basename "$f")
             abi="${abi#app-}"
             abi="${abi%-release.apk}"
-            cp "$f" "dist/firefly-flutter-${tag}-android-${abi}.apk"
+            cp "$f" "dist/firefly-flutter-${GITHUB_REF_NAME}-android-${abi}.apk"
           done
-          (cd build/web && zip -qr "../../dist/firefly-flutter-${tag}-web.zip" .)
+          (cd build/web && zip -qr "../../dist/firefly-flutter-${GITHUB_REF_NAME}-web.zip" .)
           (cd dist && sha256sum -- * > checksums.txt)
 
-      - name: Upload release assets
+      - name: Create release and upload assets
         uses: softprops/action-gh-release@v3
         with:
+          generate_release_notes: true
           files: dist/*
