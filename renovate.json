@@ -1,0 +1,13 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "packageRules": [
+    {
+      "description": "AGP 9.x breaks the Android build (the jni package, pulled in transitively via flutter_secure_storage -> path_provider_android, only self-applies the kotlin-android plugin for AGP < 9 — see android/settings.gradle.kts). Revisit once jni supports AGP 9.",
+      "matchManagers": ["gradle"],
+      "matchPackageNames": ["com.android.application"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
+}
