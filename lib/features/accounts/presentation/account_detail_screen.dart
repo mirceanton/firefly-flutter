@@ -96,7 +96,6 @@ class _BalanceHistoryCard extends ConsumerWidget {
     final colors = context.colors;
     final accountAsync = ref.watch(accountByIdProvider(accountId));
     final historyAsync = ref.watch(accountBalanceHistoryProvider(accountId));
-    final period = ref.watch(accountDetailPeriodProvider);
     final balance = accountAsync.whenOrNull(
       data: (account) => Money.parse(
         account.attributes.currentBalance,
@@ -118,7 +117,7 @@ class _BalanceHistoryCard extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  'BALANCE · ${period.label.toUpperCase()}',
+                  'BALANCE',
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
               ),
