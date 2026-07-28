@@ -53,10 +53,7 @@ class _ErrorView extends StatelessWidget {
             const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Text(
-                error.toString(),
-                textAlign: TextAlign.center,
-              ),
+              child: Text(error.toString(), textAlign: TextAlign.center),
             ),
             if (onRetry != null) ...[
               const SizedBox(height: 16),

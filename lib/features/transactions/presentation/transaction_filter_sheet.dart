@@ -8,10 +8,7 @@ import '../../../core/widgets/search_picker_field.dart';
 import '../application/transactions_providers.dart';
 import '../domain/transaction_filter.dart';
 
-Future<void> showTransactionFilterSheet(
-  BuildContext context,
-  WidgetRef ref,
-) {
+Future<void> showTransactionFilterSheet(BuildContext context, WidgetRef ref) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -40,9 +37,7 @@ class _TransactionFilterSheetState
     super.initState();
     _draft = ref.read(transactionFilterProvider);
     _searchController = TextEditingController(text: _draft.searchText ?? '');
-    _accountController = TextEditingController(
-      text: _draft.accountName ?? '',
-    );
+    _accountController = TextEditingController(text: _draft.accountName ?? '');
     _categoryController = TextEditingController(
       text: _draft.categoryName ?? '',
     );
@@ -107,7 +102,10 @@ class _TransactionFilterSheetState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Filter transactions', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              'Filter transactions',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             const SizedBox(height: 16),
             TextField(
               controller: _searchController,

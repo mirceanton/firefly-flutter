@@ -25,9 +25,8 @@ class TransactionEditScreen extends ConsumerWidget {
       body: AsyncValueView(
         value: transactionAsync,
         onRetry: () => ref.invalidate(transactionByIdProvider(transactionId)),
-        data: (transaction) => TransactionFormScreen(
-          editingTransaction: transaction,
-        ),
+        data: (transaction) =>
+            TransactionFormScreen(editingTransaction: transaction),
       ),
     );
   }

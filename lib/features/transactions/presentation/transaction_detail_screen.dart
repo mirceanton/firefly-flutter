@@ -90,7 +90,9 @@ class _DetailBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final split = primarySplit(transaction);
     final isSplit = isSplitTransaction(transaction);
-    final amount = isSplit ? totalSignedAmount(transaction) : signedAmount(split);
+    final amount = isSplit
+        ? totalSignedAmount(transaction)
+        : signedAmount(split);
     final money = Money(amount, split.currencyCode ?? '');
     final color = transactionColor(context, split);
     final allTags = <String>{
@@ -132,7 +134,9 @@ class _DetailBody extends StatelessWidget {
               _Row(
                 icon: Icons.event_outlined,
                 label: 'Date',
-                value: DateFormat.yMMMMd().add_jm().format(split.date.toLocal()),
+                value: DateFormat.yMMMMd().add_jm().format(
+                  split.date.toLocal(),
+                ),
               ),
               const Divider(height: 1),
               _Row(
@@ -154,7 +158,9 @@ class _DetailBody extends StatelessWidget {
                   value: split.categoryName!,
                 ),
               ],
-              if (!isSplit && split.notes != null && split.notes!.isNotEmpty) ...[
+              if (!isSplit &&
+                  split.notes != null &&
+                  split.notes!.isNotEmpty) ...[
                 const Divider(height: 1),
                 _Row(
                   icon: Icons.notes_outlined,
@@ -172,7 +178,11 @@ class _DetailBody extends StatelessWidget {
           Card(
             child: Column(
               children: [
-                for (var i = 0; i < transaction.attributes.transactions.length; i++) ...[
+                for (
+                  var i = 0;
+                  i < transaction.attributes.transactions.length;
+                  i++
+                ) ...[
                   if (i > 0) const Divider(height: 1),
                   _SplitRow(split: transaction.attributes.transactions[i]),
                 ],

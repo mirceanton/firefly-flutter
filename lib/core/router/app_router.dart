@@ -33,7 +33,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       );
     },
     routes: [
-      GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
+      GoRoute(
+        path: '/splash',
+        builder: (context, state) => const SplashScreen(),
+      ),
       GoRoute(path: '/setup', builder: (context, state) => const SetupScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
@@ -79,21 +82,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/transactions/:id',
-        builder: (context, state) => TransactionDetailScreen(
-          transactionId: state.pathParameters['id']!,
-        ),
+        builder: (context, state) =>
+            TransactionDetailScreen(transactionId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/transactions/:id/edit',
-        builder: (context, state) => TransactionEditScreen(
-          transactionId: state.pathParameters['id']!,
-        ),
+        builder: (context, state) =>
+            TransactionEditScreen(transactionId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/accounts/:id',
-        builder: (context, state) => AccountDetailScreen(
-          accountId: state.pathParameters['id']!,
-        ),
+        builder: (context, state) =>
+            AccountDetailScreen(accountId: state.pathParameters['id']!),
       ),
     ],
   );

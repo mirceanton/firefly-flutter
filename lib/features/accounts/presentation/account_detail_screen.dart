@@ -93,8 +93,12 @@ class _BalanceHistoryChart extends ConsumerWidget {
       data: (points) {
         if (points.length < 2) return const SizedBox.shrink();
         final color = Theme.of(context).colorScheme.primary;
-        final minY = points.map((p) => p.balance).reduce((a, b) => a < b ? a : b);
-        final maxY = points.map((p) => p.balance).reduce((a, b) => a > b ? a : b);
+        final minY = points
+            .map((p) => p.balance)
+            .reduce((a, b) => a < b ? a : b);
+        final maxY = points
+            .map((p) => p.balance)
+            .reduce((a, b) => a > b ? a : b);
         final padding = ((maxY - minY).abs() * 0.1).clamp(1, double.infinity);
         return Card(
           child: Padding(

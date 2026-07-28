@@ -16,8 +16,7 @@ class TransactionsScreen extends ConsumerStatefulWidget {
   const TransactionsScreen({super.key});
 
   @override
-  ConsumerState<TransactionsScreen> createState() =>
-      _TransactionsScreenState();
+  ConsumerState<TransactionsScreen> createState() => _TransactionsScreenState();
 }
 
 class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
@@ -70,7 +69,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       ),
       body: Column(
         children: [
-          if (queueEntries.isNotEmpty) _OfflineQueueBanner(entries: queueEntries),
+          if (queueEntries.isNotEmpty)
+            _OfflineQueueBanner(entries: queueEntries),
           Expanded(
             child: RefreshIndicator(
               onRefresh: () => ref.refresh(transactionsListProvider.future),
@@ -128,7 +128,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                               _formatHeader(date),
                               style: Theme.of(context).textTheme.labelLarge
                                   ?.copyWith(
-                                    color: Theme.of(context).colorScheme.primary,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
                                   ),
                             ),
                           ),
@@ -183,7 +185,9 @@ class _OfflineQueueBanner extends StatelessWidget {
           child: Row(
             children: [
               Icon(
-                failedCount > 0 ? Icons.error_outline : Icons.cloud_off_outlined,
+                failedCount > 0
+                    ? Icons.error_outline
+                    : Icons.cloud_off_outlined,
                 size: 20,
                 color: failedCount > 0
                     ? colorScheme.onErrorContainer

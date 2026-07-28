@@ -67,9 +67,10 @@ class TransactionsPage {
 }
 
 final transactionsListProvider =
-    AsyncNotifierProvider.autoDispose<TransactionsListNotifier, TransactionsPage>(
-      TransactionsListNotifier.new,
-    );
+    AsyncNotifierProvider.autoDispose<
+      TransactionsListNotifier,
+      TransactionsPage
+    >(TransactionsListNotifier.new);
 
 class TransactionsListNotifier extends AsyncNotifier<TransactionsPage> {
   @override
@@ -98,7 +99,11 @@ class TransactionsListNotifier extends AsyncNotifier<TransactionsPage> {
       }
       final items = data?.data.toList() ?? const <TransactionRead>[];
       final totalPages = data?.meta.pagination?.totalPages ?? page;
-      return TransactionsPage(items: items, page: page, hasMore: page < totalPages);
+      return TransactionsPage(
+        items: items,
+        page: page,
+        hasMore: page < totalPages,
+      );
     } on DioException catch (e) {
       throw FireflyException.fromDioException(e);
     }

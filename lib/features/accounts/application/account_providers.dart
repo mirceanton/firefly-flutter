@@ -9,7 +9,9 @@ import '../domain/balance_point.dart';
 final accountByIdProvider = FutureProvider.autoDispose
     .family<AccountRead, String>((ref, id) async {
       try {
-        final response = await ref.watch(accountsApiProvider).getAccount(id: id);
+        final response = await ref
+            .watch(accountsApiProvider)
+            .getAccount(id: id);
         final data = response.data?.data;
         if (data == null) {
           throw FireflyException('Account not found.', statusCode: 404);
@@ -66,7 +68,11 @@ final accountBalanceHistoryProvider = FutureProvider.autoDispose
           options: Options(
             extra: {
               'secure': [
-                {'type': 'http', 'scheme': 'bearer', 'name': 'local_bearer_auth'},
+                {
+                  'type': 'http',
+                  'scheme': 'bearer',
+                  'name': 'local_bearer_auth',
+                },
               ],
             },
           ),

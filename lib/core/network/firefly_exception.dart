@@ -27,7 +27,8 @@ class FireflyException implements Exception {
         message ??= 'The Firefly instance has an invalid TLS certificate.';
       default:
         if (statusCode == 401) {
-          message ??= 'Authentication failed. Check your Personal Access Token.';
+          message ??=
+              'Authentication failed. Check your Personal Access Token.';
         } else if (statusCode == 404) {
           message ??= 'Not found.';
         }
@@ -36,7 +37,10 @@ class FireflyException implements Exception {
         // response deserialization failure — e.error is the original cause
         // in both cases and is far more useful here than e.message, which
         // Dio leaves generic for synthesized exceptions.
-        message ??= e.error?.toString() ?? e.message ?? 'Unexpected error talking to Firefly.';
+        message ??=
+            e.error?.toString() ??
+            e.message ??
+            'Unexpected error talking to Firefly.';
     }
     return FireflyException(message, statusCode: statusCode);
   }

@@ -71,8 +71,7 @@ class TransactionFormScreen extends ConsumerStatefulWidget {
       _TransactionFormScreenState();
 }
 
-class _TransactionFormScreenState
-    extends ConsumerState<TransactionFormScreen> {
+class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   final _formKey = GlobalKey<FormState>();
 
   TransactionTypeProperty _type = TransactionTypeProperty.withdrawal;
@@ -168,7 +167,8 @@ class _TransactionFormScreenState
 
   double get _totalAmount => _splits.fold(
     0.0,
-    (sum, row) => sum + (double.tryParse(row.amountController.text.trim()) ?? 0),
+    (sum, row) =>
+        sum + (double.tryParse(row.amountController.text.trim()) ?? 0),
   );
 
   void _addSplit() {
@@ -202,7 +202,12 @@ class _TransactionFormScreenState
     }
   }
 
-  ({String? sourceId, String? sourceName, String? destinationId, String? destinationName})
+  ({
+    String? sourceId,
+    String? sourceName,
+    String? destinationId,
+    String? destinationName,
+  })
   _accountFields() {
     final counterName = _counterAccountController.text.trim();
     if (_type == TransactionTypeProperty.deposit) {
@@ -231,7 +236,8 @@ class _TransactionFormScreenState
     if (_type == TransactionTypeProperty.transfer &&
         _counterAccountId == null) {
       setState(
-        () => _error = 'Select a destination account from the suggestions list.',
+        () =>
+            _error = 'Select a destination account from the suggestions list.',
       );
       return;
     }
@@ -491,7 +497,8 @@ class _TransactionFormScreenState
                       controller: _groupTitleController,
                       decoration: const InputDecoration(
                         labelText: 'Split description',
-                        helperText: 'Shown as the title for this group of splits',
+                        helperText:
+                            'Shown as the title for this group of splits',
                         prefixIcon: Icon(Icons.call_split),
                       ),
                     ),
@@ -560,7 +567,11 @@ class _TransactionFormScreenState
                             height: 20,
                             child: CircularProgressIndicator(strokeWidth: 2.5),
                           )
-                        : Text(widget.isEditing ? 'Save changes' : 'Add transaction'),
+                        : Text(
+                            widget.isEditing
+                                ? 'Save changes'
+                                : 'Add transaction',
+                          ),
                   ),
                   const SizedBox(height: 24),
                 ],
@@ -590,7 +601,8 @@ class _SplitRowFields extends StatelessWidget {
   final _SplitRow row;
   final VoidCallback onRemove;
   final VoidCallback onAmountChanged;
-  final Future<List<AutocompleteCategory>> Function(String query) categoryFetcher;
+  final Future<List<AutocompleteCategory>> Function(String query)
+  categoryFetcher;
 
   @override
   Widget build(BuildContext context) {

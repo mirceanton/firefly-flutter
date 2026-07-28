@@ -41,9 +41,7 @@ class TransactionFilter {
       start: start != null ? start() : this.start,
       end: end != null ? end() : this.end,
       accountName: accountName != null ? accountName() : this.accountName,
-      categoryName: categoryName != null
-          ? categoryName()
-          : this.categoryName,
+      categoryName: categoryName != null ? categoryName() : this.categoryName,
       tagName: tagName != null ? tagName() : this.tagName,
       searchText: searchText != null ? searchText() : this.searchText,
     );

@@ -11,10 +11,26 @@ class AdaptiveScaffold extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
   static const _destinations = [
-    _Destination(icon: Icons.dashboard_outlined, selectedIcon: Icons.dashboard, label: 'Dashboard'),
-    _Destination(icon: Icons.receipt_long_outlined, selectedIcon: Icons.receipt_long, label: 'Transactions'),
-    _Destination(icon: Icons.category_outlined, selectedIcon: Icons.category, label: 'Organize'),
-    _Destination(icon: Icons.pie_chart_outline, selectedIcon: Icons.pie_chart, label: 'Reports'),
+    _Destination(
+      icon: Icons.dashboard_outlined,
+      selectedIcon: Icons.dashboard,
+      label: 'Dashboard',
+    ),
+    _Destination(
+      icon: Icons.receipt_long_outlined,
+      selectedIcon: Icons.receipt_long,
+      label: 'Transactions',
+    ),
+    _Destination(
+      icon: Icons.category_outlined,
+      selectedIcon: Icons.category,
+      label: 'Organize',
+    ),
+    _Destination(
+      icon: Icons.pie_chart_outline,
+      selectedIcon: Icons.pie_chart,
+      label: 'Reports',
+    ),
   ];
 
   void _onDestinationSelected(int index) {

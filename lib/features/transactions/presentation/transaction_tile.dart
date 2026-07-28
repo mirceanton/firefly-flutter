@@ -14,7 +14,9 @@ class TransactionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final split = primarySplit(transaction);
     final isSplit = isSplitTransaction(transaction);
-    final amount = isSplit ? totalSignedAmount(transaction) : signedAmount(split);
+    final amount = isSplit
+        ? totalSignedAmount(transaction)
+        : signedAmount(split);
     final money = Money(amount, split.currencyCode ?? '');
     final color = transactionColor(context, split);
     return ListTile(

@@ -12,8 +12,9 @@ final tagsListProvider = FutureProvider.autoDispose<List<TagRead>>((ref) async {
     final response = await ref.watch(tagsApiProvider).listTag(limit: 200);
     final tags = response.data?.data.toList() ?? [];
     tags.sort(
-      (a, b) =>
-          a.attributes.tag.toLowerCase().compareTo(b.attributes.tag.toLowerCase()),
+      (a, b) => a.attributes.tag.toLowerCase().compareTo(
+        b.attributes.tag.toLowerCase(),
+      ),
     );
     return tags;
   } on DioException catch (e) {

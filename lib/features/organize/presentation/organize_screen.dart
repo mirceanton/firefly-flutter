@@ -23,9 +23,7 @@ class OrganizeScreen extends StatelessWidget {
             ],
           ),
         ),
-        body: const TabBarView(
-          children: [CategoriesScreen(), TagsScreen()],
-        ),
+        body: const TabBarView(children: [CategoriesScreen(), TagsScreen()]),
       ),
     );
   }

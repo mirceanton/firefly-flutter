@@ -136,9 +136,10 @@ class _SummaryStat extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           value,
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(color: color, fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            color: color,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ],
     );
@@ -220,9 +221,7 @@ class _BreakdownRow extends StatelessWidget {
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 12),
-          Expanded(
-            child: Text(entry.label, overflow: TextOverflow.ellipsis),
-          ),
+          Expanded(child: Text(entry.label, overflow: TextOverflow.ellipsis)),
           const SizedBox(width: 8),
           Text(
             '${(fraction * 100).toStringAsFixed(0)}%',

@@ -48,8 +48,7 @@ class DashboardScreen extends ConsumerWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
-                for (final account in accounts)
-                  _AccountTile(account: account),
+                for (final account in accounts) _AccountTile(account: account),
                 const SizedBox(height: 80),
               ],
             );

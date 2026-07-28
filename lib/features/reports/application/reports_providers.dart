@@ -36,19 +36,22 @@ class ReportEntry {
   final String currencyCode;
 }
 
-final expenseByCategoryProvider = FutureProvider.autoDispose<List<ReportEntry>>((
-  ref,
-) async {
-  final range = ref.watch(reportDateRangeProvider);
-  try {
-    final response = await ref
-        .watch(insightApiProvider)
-        .insightExpenseCategory(start: range.start.toDate(), end: range.end.toDate());
-    return _toEntries(response.data?.toList() ?? []);
-  } on DioException catch (e) {
-    throw FireflyException.fromDioException(e);
-  }
-});
+final expenseByCategoryProvider = FutureProvider.autoDispose<List<ReportEntry>>(
+  (ref) async {
+    final range = ref.watch(reportDateRangeProvider);
+    try {
+      final response = await ref
+          .watch(insightApiProvider)
+          .insightExpenseCategory(
+            start: range.start.toDate(),
+            end: range.end.toDate(),
+          );
+      return _toEntries(response.data?.toList() ?? []);
+    } on DioException catch (e) {
+      throw FireflyException.fromDioException(e);
+    }
+  },
+);
 
 final expenseByTagProvider = FutureProvider.autoDispose<List<ReportEntry>>((
   ref,
@@ -57,7 +60,10 @@ final expenseByTagProvider = FutureProvider.autoDispose<List<ReportEntry>>((
   try {
     final response = await ref
         .watch(insightApiProvider)
-        .insightExpenseTag(start: range.start.toDate(), end: range.end.toDate());
+        .insightExpenseTag(
+          start: range.start.toDate(),
+          end: range.end.toDate(),
+        );
     return _toEntries(response.data?.toList() ?? []);
   } on DioException catch (e) {
     throw FireflyException.fromDioException(e);
@@ -102,8 +108,14 @@ final incomeExpenseSummaryProvider =
       final api = ref.watch(insightApiProvider);
       try {
         final results = await Future.wait([
-          api.insightIncomeTotal(start: range.start.toDate(), end: range.end.toDate()),
-          api.insightExpenseTotal(start: range.start.toDate(), end: range.end.toDate()),
+          api.insightIncomeTotal(
+            start: range.start.toDate(),
+            end: range.end.toDate(),
+          ),
+          api.insightExpenseTotal(
+            start: range.start.toDate(),
+            end: range.end.toDate(),
+          ),
         ]);
         double income = 0;
         double expense = 0;

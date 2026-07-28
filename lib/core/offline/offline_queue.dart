@@ -20,10 +20,15 @@ class OfflineQueueNotifier extends AsyncNotifier<List<OfflineQueueEntry>> {
   }
 
   Future<OfflineQueueStorage> _storage() async {
-    return OfflineQueueStorage(await ref.read(sharedPreferencesProvider.future));
+    return OfflineQueueStorage(
+      await ref.read(sharedPreferencesProvider.future),
+    );
   }
 
-  Future<void> enqueue(TransactionStore store, {required String summary}) async {
+  Future<void> enqueue(
+    TransactionStore store, {
+    required String summary,
+  }) async {
     final payloadJson = jsonEncode(
       standardSerializers.serializeWith(TransactionStore.serializer, store),
     );

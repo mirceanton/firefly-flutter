@@ -59,7 +59,10 @@ class _TagFormSheetState extends ConsumerState<_TagFormSheet> {
           ..description = description;
         await ref
             .read(tagsApiProvider)
-            .updateTag(tag: widget.editing!.attributes.tag, tagModelUpdate: update.build());
+            .updateTag(
+              tag: widget.editing!.attributes.tag,
+              tagModelUpdate: update.build(),
+            );
       } else {
         final store = TagModelStoreBuilder()
           ..tag = tag

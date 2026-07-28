@@ -25,10 +25,7 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 2,
       ),
-      cardTheme: const CardThemeData(
-        elevation: 0,
-        margin: EdgeInsets.zero,
-      ),
+      cardTheme: const CardThemeData(elevation: 0, margin: EdgeInsets.zero),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: colorScheme.surface,
       ),

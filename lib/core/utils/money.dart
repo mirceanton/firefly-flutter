@@ -7,10 +7,7 @@ class Money {
   const Money(this.amount, this.currencyCode);
 
   factory Money.parse(String? amount, String? currencyCode) {
-    return Money(
-      double.tryParse(amount ?? '') ?? 0,
-      currencyCode ?? '',
-    );
+    return Money(double.tryParse(amount ?? '') ?? 0, currencyCode ?? '');
   }
 
   final double amount;

@@ -80,10 +80,7 @@ class _TagPickerFieldState extends State<TagPickerField> {
               runSpacing: 4,
               children: [
                 for (final tag in widget.selectedTags)
-                  Chip(
-                    label: Text(tag),
-                    onDeleted: () => _removeTag(tag),
-                  ),
+                  Chip(label: Text(tag), onDeleted: () => _removeTag(tag)),
               ],
             ),
           ),

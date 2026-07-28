@@ -62,12 +62,17 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
           ..notes = notes;
         await ref
             .read(categoriesApiProvider)
-            .updateCategory(id: widget.editing!.id, categoryUpdate: update.build());
+            .updateCategory(
+              id: widget.editing!.id,
+              categoryUpdate: update.build(),
+            );
       } else {
         final store = CategoryStoreBuilder()
           ..name = name
           ..notes = notes;
-        await ref.read(categoriesApiProvider).storeCategory(categoryStore: store.build());
+        await ref
+            .read(categoriesApiProvider)
+            .storeCategory(categoryStore: store.build());
       }
       ref.invalidate(categoriesListProvider);
       if (mounted) Navigator.of(context).pop();
