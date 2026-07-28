@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/offline/offline_queue.dart';
@@ -10,7 +9,6 @@ import '../../../core/offline/offline_queue_entry.dart';
 import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
 import '../../../core/widgets/async_value_view.dart';
-import '../../../core/widgets/section_kicker.dart';
 import '../application/transactions_providers.dart';
 import '../domain/transaction_display.dart';
 import 'offline_queue_sheet.dart';
@@ -82,26 +80,6 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                0,
-              ),
-              child: SectionKicker(
-                'Transactions',
-                trailing: OutlinedButton.icon(
-                  onPressed: () => context.push('/transactions/new'),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Add'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                  ),
-                ),
-              ),
-            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg,

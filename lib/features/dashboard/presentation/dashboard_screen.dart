@@ -2,7 +2,6 @@ import 'package:firefly_api_client/firefly_api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
@@ -36,7 +35,9 @@ class DashboardScreen extends ConsumerWidget {
       body: RefreshIndicator(
         onRefresh: () => Future.wait([
           ref.refresh(assetAccountsProvider.future),
-          ref.refresh(monthlySpendProvider.future),
+          ref.refresh(dashboardExpenseTotalProvider.future),
+          ref.refresh(dashboardIncomeTotalProvider.future),
+          ref.refresh(dashboardInvestmentsTotalProvider.future),
           ref.refresh(recentTransactionsProvider.future),
         ]),
         child: AsyncValueView(
@@ -85,35 +86,141 @@ class DashboardScreen extends ConsumerWidget {
   }
 }
 
-class _SpendHero extends ConsumerWidget {
+enum _HeroPage { spend, income, investments }
+
+class _SpendHero extends ConsumerStatefulWidget {
   const _SpendHero();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SpendHero> createState() => _SpendHeroState();
+}
+
+class _SpendHeroState extends ConsumerState<_SpendHero> {
+  final _controller = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final colors = context.colors;
-    final spendAsync = ref.watch(monthlySpendProvider);
+    final periodLabel =
+        ref.watch(dashboardSettingsProvider).value?.period.label ?? '';
     return Column(
       children: [
         Text(
-          DateFormat.yMMMMd().format(DateTime.now()),
+          periodLabel,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: colors.text.withValues(alpha: 0.55),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
+        SizedBox(
+          height: 100,
+          child: PageView(
+            controller: _controller,
+            onPageChanged: (page) => setState(() => _page = page),
+            children: const [
+              _HeroPageView(page: _HeroPage.spend),
+              _HeroPageView(page: _HeroPage.income),
+              _HeroPageView(page: _HeroPage.investments),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < 3; i++)
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: i == _page
+                      ? colors.accent
+                      : colors.text.withValues(alpha: 0.2),
+                  borderRadius: AppRadius.smallBorder,
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroPageView extends ConsumerWidget {
+  const _HeroPageView({required this.page});
+
+  final _HeroPage page;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.colors;
+    final settingsAsync = ref.watch(dashboardSettingsProvider);
+
+    switch (page) {
+      case _HeroPage.spend:
+        return _AmountPage(
+          kicker: 'EXPENSES',
+          color: colors.expense,
+          totalsAsync: ref.watch(dashboardExpenseTotalProvider),
+        );
+      case _HeroPage.income:
+        return _AmountPage(
+          kicker: 'INCOME',
+          color: colors.income,
+          totalsAsync: ref.watch(dashboardIncomeTotalProvider),
+        );
+      case _HeroPage.investments:
+        final filterValue = settingsAsync.value?.investmentFilterValue;
+        if (filterValue == null || filterValue.isEmpty) {
+          return const _InvestmentsNotConfiguredPage();
+        }
+        return _AmountPage(
+          kicker: 'SAVINGS',
+          color: colors.transfer,
+          totalsAsync: ref.watch(dashboardInvestmentsTotalProvider),
+        );
+    }
+  }
+}
+
+class _AmountPage extends StatelessWidget {
+  const _AmountPage({
+    required this.kicker,
+    required this.color,
+    required this.totalsAsync,
+  });
+
+  final String kicker;
+  final Color color;
+  final AsyncValue<List<CurrencyTotal>> totalsAsync;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
         Text(
-          "THIS MONTH'S SPEND",
+          kicker,
           style: Theme.of(context).textTheme.labelLarge,
+          textAlign: TextAlign.center,
         ),
         const SizedBox(height: AppSpacing.xs),
-        spendAsync.when(
+        totalsAsync.when(
           data: (totals) {
             if (totals.isEmpty) {
               return Text(
                 '—',
                 style: Theme.of(
                   context,
-                ).textTheme.displayMedium?.copyWith(color: colors.expense),
+                ).textTheme.displayMedium?.copyWith(color: color),
               );
             }
             return Wrap(
@@ -125,24 +232,44 @@ class _SpendHero extends ConsumerWidget {
                     Money(total.total, total.currencyCode).format(),
                     style: Theme.of(
                       context,
-                    ).textTheme.displayMedium?.copyWith(color: colors.expense),
+                    ).textTheme.displayMedium?.copyWith(color: color),
                   ),
               ],
             );
           },
-          loading: () => const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
-            child: SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(strokeWidth: 2.5),
-            ),
+          loading: () => SizedBox(
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(strokeWidth: 2.5, color: color),
           ),
           error: (_, _) => Text(
             '—',
             style: Theme.of(
               context,
-            ).textTheme.displayMedium?.copyWith(color: colors.expense),
+            ).textTheme.displayMedium?.copyWith(color: color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _InvestmentsNotConfiguredPage extends StatelessWidget {
+  const _InvestmentsNotConfiguredPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text('SAVINGS', style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: AppSpacing.xs),
+        GestureDetector(
+          onTap: () => context.push('/settings'),
+          child: Text(
+            'Pick a category or tag in Settings',
+            style: TextStyle(color: colors.accent, fontWeight: FontWeight.w600),
           ),
         ),
       ],

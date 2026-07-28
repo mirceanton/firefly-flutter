@@ -121,7 +121,7 @@ class _BalanceTrendCard extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'BALANCE · LAST 12 MONTHS',
+                      'NET WORTH',
                       style: Theme.of(context).textTheme.labelLarge,
                     ),
                   ),

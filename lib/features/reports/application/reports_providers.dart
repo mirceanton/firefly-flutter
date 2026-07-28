@@ -153,9 +153,8 @@ final incomeExpenseSummaryProvider =
       }
     });
 
-/// Aggregate net worth (summed across every asset account) for each of the
-/// trailing 365 days — the balance trend card, which is intentionally not
-/// filtered by [reportPeriodProvider]. Reuses the raw-Dio
+/// Aggregate net worth (summed across every asset account) for each day in
+/// [reportPeriodProvider]'s selected range. Reuses the raw-Dio
 /// `/v1/chart/account/overview` pattern from `accountBalanceHistoryProvider`
 /// (see its doc comment for why this bypasses the generated client method),
 /// but sums every asset account's series instead of picking out one.
@@ -163,15 +162,19 @@ final netWorthTrendProvider = FutureProvider.autoDispose<List<BalancePoint>>((
   ref,
 ) async {
   final client = ref.watch(fireflyApiClientProvider);
-  final end = DateTime.now();
-  final start = end.subtract(const Duration(days: 365));
+  final range = ref.watch(reportPeriodProvider).range();
   try {
     final response = await client.dio.get<List<dynamic>>(
       '/v1/chart/account/overview',
       queryParameters: {
-        'start': start.toDate().toString(),
-        'end': end.toDate().toString(),
+        'start': range.start.toDate().toString(),
+        'end': range.end.toDate().toString(),
         'preselected': 'assets',
+        // Without this Firefly picks a bucket size itself (often ~1M for
+        // anything over a few weeks), which can collapse a short selected
+        // range down to 0-1 points. Forcing daily buckets keeps the trend
+        // meaningful across every period option, short or long.
+        'period': '1D',
       },
       options: Options(
         extra: {

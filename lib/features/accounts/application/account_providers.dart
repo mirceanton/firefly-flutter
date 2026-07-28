@@ -81,6 +81,11 @@ final accountBalanceHistoryProvider = FutureProvider.autoDispose
             'start': range.start.toDate().toString(),
             'end': range.end.toDate().toString(),
             'preselected': 'assets',
+            // Without this Firefly picks a bucket size itself (often ~1M
+            // for anything over a few weeks), which can collapse a short
+            // selected range down to 0-1 points. Forcing daily buckets
+            // keeps the trend meaningful across every period option.
+            'period': '1D',
           },
           // Bypassing the generated method (see comment above) also bypasses
           // the request metadata BearerAuthInterceptor keys off of — without
