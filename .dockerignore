@@ -1,0 +1,9 @@
+# The image only ever copies build/web and docker/nginx.conf (see
+# docker/Dockerfile) — everything else here just bloats the build context
+# sent to the Docker daemon/buildx builder.
+*
+!build
+!build/web
+!build/web/**
+!docker
+!docker/nginx.conf
