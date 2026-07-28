@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/offline/offline_queue.dart';
 import '../../../core/offline/offline_queue_entry.dart';
@@ -11,6 +10,7 @@ import '../../../core/theme/firefly_colors.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../application/transactions_providers.dart';
 import '../domain/transaction_display.dart';
+import 'date_grouped_transaction_list.dart';
 import 'offline_queue_sheet.dart';
 import 'transaction_filter_sheet.dart';
 import 'transaction_tile.dart';
@@ -174,7 +174,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                         final date = primarySplit(transaction).date;
                         final showHeader =
                             index == 0 ||
-                            !_isSameDay(
+                            !isSameLocalDay(
                               date,
                               primarySplit(page.items[index - 1]).date,
                             );
@@ -183,18 +183,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
-                              child: Text(
-                                _formatHeader(date).toUpperCase(),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 0.6,
-                                  color: colors.text.withValues(alpha: 0.55),
-                                ),
-                              ),
-                            ),
+                            DateSectionHeader(date: date),
                             tile,
                           ],
                         );
@@ -208,22 +197,6 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         ),
       ),
     );
-  }
-
-  bool _isSameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
-
-  String _formatHeader(DateTime date) {
-    // Dart normalizes a parsed ISO date with a non-zero offset (what the API
-    // returns) to UTC internally, so this must convert to local before
-    // comparing against DateTime.now() or "today" drifts by the server's
-    // UTC offset.
-    final local = date.toLocal();
-    final now = DateTime.now();
-    if (_isSameDay(local, now)) return 'Today';
-    final yesterday = now.subtract(const Duration(days: 1));
-    if (_isSameDay(local, yesterday)) return 'Yesterday';
-    return DateFormat.yMMMMd().format(local);
   }
 }
 

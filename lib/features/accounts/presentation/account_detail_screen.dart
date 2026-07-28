@@ -11,8 +11,8 @@ import '../../../core/utils/money.dart';
 import '../../../core/widgets/accent_fab.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../../../core/widgets/period_dropdown.dart';
+import '../../transactions/presentation/date_grouped_transaction_list.dart';
 import '../../transactions/presentation/transaction_form_screen.dart';
-import '../../transactions/presentation/transaction_tile.dart';
 import '../application/account_providers.dart';
 
 class AccountDetailScreen extends ConsumerWidget {
@@ -233,12 +233,7 @@ class _AccountTransactions extends ConsumerWidget {
             child: Center(child: Text('No transactions in this period.')),
           );
         }
-        return Column(
-          children: [
-            for (final transaction in transactions)
-              TransactionTile(transaction: transaction),
-          ],
-        );
+        return DateGroupedTransactionList(transactions: transactions);
       },
     );
   }
