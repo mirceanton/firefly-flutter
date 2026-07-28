@@ -50,3 +50,41 @@ final netWorthByCurrencyProvider = Provider.autoDispose<List<CurrencyTotal>>((
     for (final entry in totals.entries) CurrencyTotal(entry.key, entry.value),
   ];
 });
+
+/// Sum of this-month withdrawal amounts, grouped by currency — the
+/// dashboard's "This month's spend" hero figure.
+final monthlySpendProvider = FutureProvider.autoDispose<List<CurrencyTotal>>((
+  ref,
+) async {
+  final now = DateTime.now();
+  final start = DateTime(now.year, now.month, 1);
+  try {
+    final response = await ref
+        .watch(insightApiProvider)
+        .insightExpenseTotal(start: start.toDate(), end: now.toDate());
+    final totals = <String, double>{};
+    for (final e in response.data ?? const <InsightTotalEntry>[]) {
+      final code = e.currencyCode ?? '';
+      totals[code] = (totals[code] ?? 0) + (e.differenceFloat ?? 0).abs();
+    }
+    return [
+      for (final entry in totals.entries) CurrencyTotal(entry.key, entry.value),
+    ];
+  } on DioException catch (e) {
+    throw FireflyException.fromDioException(e);
+  }
+});
+
+/// Last few transactions across all accounts, for the dashboard's "Recent
+/// activity" section.
+final recentTransactionsProvider =
+    FutureProvider.autoDispose<List<TransactionRead>>((ref) async {
+      try {
+        final response = await ref
+            .watch(transactionsApiProvider)
+            .listTransaction(page: 1, limit: 4);
+        return response.data?.data.toList() ?? [];
+      } on DioException catch (e) {
+        throw FireflyException.fromDioException(e);
+      }
+    });

@@ -27,7 +27,6 @@ class _TransactionFilterSheet extends ConsumerStatefulWidget {
 class _TransactionFilterSheetState
     extends ConsumerState<_TransactionFilterSheet> {
   late TransactionFilter _draft;
-  late final TextEditingController _searchController;
   late final TextEditingController _accountController;
   late final TextEditingController _categoryController;
   late final TextEditingController _tagController;
@@ -36,7 +35,6 @@ class _TransactionFilterSheetState
   void initState() {
     super.initState();
     _draft = ref.read(transactionFilterProvider);
-    _searchController = TextEditingController(text: _draft.searchText ?? '');
     _accountController = TextEditingController(text: _draft.accountName ?? '');
     _categoryController = TextEditingController(
       text: _draft.categoryName ?? '',
@@ -46,7 +44,6 @@ class _TransactionFilterSheetState
 
   @override
   void dispose() {
-    _searchController.dispose();
     _accountController.dispose();
     _categoryController.dispose();
     _tagController.dispose();
@@ -107,16 +104,6 @@ class _TransactionFilterSheetState
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 16),
-            TextField(
-              controller: _searchController,
-              decoration: const InputDecoration(
-                labelText: 'Description contains',
-                prefixIcon: Icon(Icons.search),
-              ),
-              onChanged: (value) =>
-                  _draft = _draft.copyWith(searchText: () => value),
-            ),
-            const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: _pickDateRange,
               icon: const Icon(Icons.date_range_outlined),

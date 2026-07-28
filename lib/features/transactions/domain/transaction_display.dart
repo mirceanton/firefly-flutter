@@ -1,7 +1,7 @@
 import 'package:firefly_api_client/firefly_api_client.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/firefly_colors.dart';
 
 /// Groups with more than one split use their first split for anything that
 /// only makes sense to show once (icon, type, source/destination in list
@@ -37,21 +37,22 @@ double totalSignedAmount(TransactionRead transaction) => transaction
     .fold(0.0, (sum, split) => sum + signedAmount(split));
 
 Color transactionColor(BuildContext context, TransactionSplit split) {
-  if (split.type == TransactionTypeProperty.withdrawal) return AppTheme.expense;
-  if (split.type == TransactionTypeProperty.deposit) return AppTheme.income;
-  if (split.type == TransactionTypeProperty.transfer) return AppTheme.transfer;
-  return Theme.of(context).colorScheme.onSurface;
+  final colors = context.colors;
+  if (split.type == TransactionTypeProperty.withdrawal) return colors.expense;
+  if (split.type == TransactionTypeProperty.deposit) return colors.income;
+  if (split.type == TransactionTypeProperty.transfer) return colors.transfer;
+  return colors.text;
 }
 
 IconData transactionIcon(TransactionSplit split) {
   if (split.type == TransactionTypeProperty.withdrawal) {
-    return Icons.arrow_upward;
+    return Icons.north_east;
   }
   if (split.type == TransactionTypeProperty.deposit) {
-    return Icons.arrow_downward;
+    return Icons.south_west;
   }
   if (split.type == TransactionTypeProperty.transfer) {
     return Icons.swap_horiz;
   }
-  return Icons.receipt_long;
+  return Icons.receipt_long_outlined;
 }

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/theme/firefly_colors.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../application/tags_providers.dart';
 import 'tag_form_sheet.dart';
@@ -16,33 +18,31 @@ class TagsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tagsAsync = ref.watch(tagsListProvider);
 
-    return Scaffold(
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'tags-add',
-        onPressed: () => showTagFormSheet(context),
-        child: const Icon(Icons.add),
-      ),
-      body: RefreshIndicator(
-        onRefresh: () => ref.refresh(tagsListProvider.future),
-        child: AsyncValueView(
-          value: tagsAsync,
-          onRetry: () => ref.invalidate(tagsListProvider),
-          data: (tags) {
-            if (tags.isEmpty) {
-              return ListView(
-                children: const [
-                  SizedBox(height: 120),
-                  Center(child: Text('No tags yet.')),
-                ],
-              );
-            }
-            return ListView.builder(
-              padding: const EdgeInsets.only(bottom: 80),
-              itemCount: tags.length,
-              itemBuilder: (context, index) => _TagTile(tag: tags[index]),
+    return RefreshIndicator(
+      onRefresh: () => ref.refresh(tagsListProvider.future),
+      child: AsyncValueView(
+        value: tagsAsync,
+        onRetry: () => ref.invalidate(tagsListProvider),
+        data: (tags) {
+          if (tags.isEmpty) {
+            return ListView(
+              children: const [
+                SizedBox(height: 120),
+                Center(child: Text('No tags yet.')),
+              ],
             );
-          },
-        ),
+          }
+          return ListView.builder(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.xxl,
+            ),
+            itemCount: tags.length,
+            itemBuilder: (context, index) => _TagTile(tag: tags[index]),
+          );
+        },
       ),
     );
   }
@@ -55,19 +55,68 @@ class _TagTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.colors;
     final description = tag.attributes.description;
-    return ListTile(
-      leading: const Icon(Icons.label_outline),
-      title: Text(tag.attributes.tag),
-      subtitle: (description != null && description.isNotEmpty)
-          ? Text(description, maxLines: 1, overflow: TextOverflow.ellipsis)
-          : null,
-      trailing: IconButton(
-        tooltip: 'Delete',
-        icon: const Icon(Icons.delete_outline),
-        onPressed: () => _delete(context, ref),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Material(
+        color: colors.surface,
+        borderRadius: AppRadius.mediumBorder,
+        child: InkWell(
+          borderRadius: AppRadius.mediumBorder,
+          onTap: () => showTagFormSheet(context, editing: tag),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.md,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: colors.transferTint,
+                    borderRadius: AppRadius.mediumBorder,
+                  ),
+                  child: Icon(
+                    Icons.label_outline,
+                    color: colors.transfer,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tag.attributes.tag,
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
+                      if (description != null && description.isNotEmpty)
+                        Text(
+                          description,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Delete',
+                  icon: Icon(
+                    Icons.delete_outline,
+                    color: colors.text.withValues(alpha: 0.6),
+                  ),
+                  onPressed: () => _delete(context, ref),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
-      onTap: () => showTagFormSheet(context, editing: tag),
     );
   }
 

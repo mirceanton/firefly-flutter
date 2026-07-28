@@ -5,26 +5,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/theme/firefly_colors.dart';
+import '../../../core/widgets/app_text_field.dart';
 import '../application/tags_providers.dart';
 
 Future<void> showTagFormSheet(BuildContext context, {TagRead? editing}) {
-  return showModalBottomSheet(
+  return showDialog<void>(
     context: context,
-    isScrollControlled: true,
-    builder: (context) => _TagFormSheet(editing: editing),
+    builder: (context) => _TagFormDialog(editing: editing),
   );
 }
 
-class _TagFormSheet extends ConsumerStatefulWidget {
-  const _TagFormSheet({this.editing});
+class _TagFormDialog extends ConsumerStatefulWidget {
+  const _TagFormDialog({this.editing});
 
   final TagRead? editing;
 
   @override
-  ConsumerState<_TagFormSheet> createState() => _TagFormSheetState();
+  ConsumerState<_TagFormDialog> createState() => _TagFormDialogState();
 }
 
-class _TagFormSheetState extends ConsumerState<_TagFormSheet> {
+class _TagFormDialogState extends ConsumerState<_TagFormDialog> {
   final _formKey = GlobalKey<FormState>();
   late final _tagController = TextEditingController(
     text: widget.editing?.attributes.tag ?? '',
@@ -80,65 +82,57 @@ class _TagFormSheetState extends ConsumerState<_TagFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-      ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _isEditing ? 'Edit tag' : 'New tag',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _tagController,
-              autofocus: !_isEditing,
-              decoration: const InputDecoration(
-                labelText: 'Tag',
-                prefixIcon: Icon(Icons.label_outline),
+    final colors = context.colors;
+    return AlertDialog(
+      title: Text(_isEditing ? 'Edit tag' : 'New tag'),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppTextField(
+                label: 'Tag',
+                controller: _tagController,
+                autofocus: !_isEditing,
+                prefixIcon: const Icon(Icons.label_outline),
+                validator: (value) =>
+                    (value == null || value.trim().isEmpty) ? 'Required' : null,
               ),
-              validator: (value) =>
-                  (value == null || value.trim().isEmpty) ? 'Required' : null,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _descriptionController,
-              decoration: const InputDecoration(
-                labelText: 'Description',
-                prefixIcon: Icon(Icons.notes_outlined),
+              const SizedBox(height: AppSpacing.lg),
+              AppTextField(
+                label: 'Description',
+                controller: _descriptionController,
+                prefixIcon: const Icon(Icons.notes_outlined),
+                minLines: 1,
+                maxLines: 3,
               ),
-              minLines: 1,
-              maxLines: 3,
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+              if (_error != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                Text(_error!, style: TextStyle(color: colors.expense)),
+              ],
             ],
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: _submitting ? null : _submit,
-              child: _submitting
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
-                    )
-                  : Text(_isEditing ? 'Save changes' : 'Add tag'),
-            ),
-          ],
+          ),
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _submitting ? null : _submit,
+          child: _submitting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                )
+              : Text(_isEditing ? 'Save' : 'Add'),
+        ),
+      ],
     );
   }
 }

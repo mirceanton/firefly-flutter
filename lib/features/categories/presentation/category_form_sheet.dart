@@ -5,29 +5,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/theme/firefly_colors.dart';
+import '../../../core/widgets/app_text_field.dart';
 import '../application/categories_providers.dart';
 
 Future<void> showCategoryFormSheet(
   BuildContext context, {
   CategoryRead? editing,
 }) {
-  return showModalBottomSheet(
+  return showDialog<void>(
     context: context,
-    isScrollControlled: true,
-    builder: (context) => _CategoryFormSheet(editing: editing),
+    builder: (context) => _CategoryFormDialog(editing: editing),
   );
 }
 
-class _CategoryFormSheet extends ConsumerStatefulWidget {
-  const _CategoryFormSheet({this.editing});
+class _CategoryFormDialog extends ConsumerStatefulWidget {
+  const _CategoryFormDialog({this.editing});
 
   final CategoryRead? editing;
 
   @override
-  ConsumerState<_CategoryFormSheet> createState() => _CategoryFormSheetState();
+  ConsumerState<_CategoryFormDialog> createState() =>
+      _CategoryFormDialogState();
 }
 
-class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
+class _CategoryFormDialogState extends ConsumerState<_CategoryFormDialog> {
   final _formKey = GlobalKey<FormState>();
   late final _nameController = TextEditingController(
     text: widget.editing?.attributes.name ?? '',
@@ -85,65 +88,57 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-      ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _isEditing ? 'Edit category' : 'New category',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _nameController,
-              autofocus: !_isEditing,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                prefixIcon: Icon(Icons.category_outlined),
+    final colors = context.colors;
+    return AlertDialog(
+      title: Text(_isEditing ? 'Edit category' : 'New category'),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppTextField(
+                label: 'Name',
+                controller: _nameController,
+                autofocus: !_isEditing,
+                prefixIcon: const Icon(Icons.category_outlined),
+                validator: (value) =>
+                    (value == null || value.trim().isEmpty) ? 'Required' : null,
               ),
-              validator: (value) =>
-                  (value == null || value.trim().isEmpty) ? 'Required' : null,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _notesController,
-              decoration: const InputDecoration(
-                labelText: 'Notes',
-                prefixIcon: Icon(Icons.notes_outlined),
+              const SizedBox(height: AppSpacing.lg),
+              AppTextField(
+                label: 'Notes',
+                controller: _notesController,
+                prefixIcon: const Icon(Icons.notes_outlined),
+                minLines: 1,
+                maxLines: 3,
               ),
-              minLines: 1,
-              maxLines: 3,
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+              if (_error != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                Text(_error!, style: TextStyle(color: colors.expense)),
+              ],
             ],
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: _submitting ? null : _submit,
-              child: _submitting
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
-                    )
-                  : Text(_isEditing ? 'Save changes' : 'Add category'),
-            ),
-          ],
+          ),
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _submitting ? null : _submit,
+          child: _submitting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                )
+              : Text(_isEditing ? 'Save' : 'Add'),
+        ),
+      ],
     );
   }
 }

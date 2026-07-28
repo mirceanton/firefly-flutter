@@ -9,6 +9,10 @@ import 'package:intl/intl.dart';
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
 import '../../../core/offline/offline_queue.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/theme/firefly_colors.dart';
+import '../../../core/widgets/app_segmented_control.dart';
+import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/search_picker_field.dart';
 import '../../../core/widgets/tag_picker_field.dart';
 import '../application/transactions_providers.dart';
@@ -54,15 +58,38 @@ class _SplitRow {
   }
 }
 
+/// A preset asset account (and transaction type) to prefill quick-add with,
+/// e.g. from a dashboard account row. [locked] means the account field
+/// starts as a read-only row with a "Change" link to unlock it, rather than
+/// a plain editable field.
+class TransactionFormPreset {
+  const TransactionFormPreset({
+    required this.accountId,
+    required this.accountName,
+    required this.type,
+    this.locked = false,
+  });
+
+  final String accountId;
+  final String accountName;
+  final TransactionTypeProperty type;
+  final bool locked;
+}
+
 /// Handles both quick-add (`editingTransaction == null`) and edit
 /// (`editingTransaction` pre-fills every field, submit calls update instead
 /// of store). See PLAN.md's "Quick-add transaction" feature for the field
 /// list this intentionally sticks to, plus the "Split transactions" stretch
 /// goal for the multi-row support.
 class TransactionFormScreen extends ConsumerStatefulWidget {
-  const TransactionFormScreen({super.key, this.editingTransaction});
+  const TransactionFormScreen({
+    super.key,
+    this.editingTransaction,
+    this.preset,
+  });
 
   final TransactionRead? editingTransaction;
+  final TransactionFormPreset? preset;
 
   bool get isEditing => editingTransaction != null;
 
@@ -85,12 +112,29 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
 
   String? _assetAccountId;
   String? _counterAccountId;
+  bool _accountUnlocked = false;
 
   bool _submitting = false;
   bool _deleting = false;
   String? _error;
 
   bool get _isSplit => _splits.length > 1;
+
+  bool get _accountLocked =>
+      !widget.isEditing &&
+      (widget.preset?.locked ?? false) &&
+      !_accountUnlocked;
+
+  Color _typeColor(FireflyColors colors) {
+    switch (_type) {
+      case TransactionTypeProperty.withdrawal:
+        return colors.expense;
+      case TransactionTypeProperty.deposit:
+        return colors.income;
+      default:
+        return colors.transfer;
+    }
+  }
 
   @override
   void initState() {
@@ -129,6 +173,12 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       }
     } else {
       _splits = [_SplitRow()];
+      final preset = widget.preset;
+      if (preset != null) {
+        _type = preset.type;
+        _assetAccountController.text = preset.accountName;
+        _assetAccountId = preset.accountId;
+      }
     }
   }
 
@@ -393,6 +443,8 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   @override
   Widget build(BuildContext context) {
     final busy = _submitting || _deleting;
+    final colors = context.colors;
+    final color = _typeColor(colors);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.isEditing ? 'Edit transaction' : 'Add transaction'),
@@ -412,30 +464,30 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
             child: Form(
               key: _formKey,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 children: [
-                  SegmentedButton<TransactionTypeProperty>(
+                  AppSegmentedControl<TransactionTypeProperty>(
+                    selected: _type,
                     segments: const [
-                      ButtonSegment(
+                      AppSegment(
                         value: TransactionTypeProperty.withdrawal,
-                        label: Text('Expense'),
-                        icon: Icon(Icons.arrow_upward),
+                        label: 'Expense',
+                        icon: Icons.north_east,
                       ),
-                      ButtonSegment(
+                      AppSegment(
                         value: TransactionTypeProperty.deposit,
-                        label: Text('Income'),
-                        icon: Icon(Icons.arrow_downward),
+                        label: 'Income',
+                        icon: Icons.south_west,
                       ),
-                      ButtonSegment(
+                      AppSegment(
                         value: TransactionTypeProperty.transfer,
-                        label: Text('Transfer'),
-                        icon: Icon(Icons.swap_horiz),
+                        label: 'Transfer',
+                        icon: Icons.swap_horiz,
                       ),
                     ],
-                    selected: {_type},
-                    onSelectionChanged: (selection) {
+                    onChanged: (type) {
                       setState(() {
-                        _type = selection.first;
+                        _type = type;
                         // Counter-account semantics change with type; force
                         // re-selection rather than silently reusing a stale id.
                         _counterAccountController.clear();
@@ -443,34 +495,61 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                       });
                     },
                   ),
-                  const SizedBox(height: 20),
-                  OutlinedButton.icon(
-                    onPressed: _pickDate,
-                    icon: const Icon(Icons.event_outlined),
-                    label: Text(DateFormat.yMMMd().format(_date)),
-                  ),
-                  const SizedBox(height: 16),
-                  SearchPickerField<AutocompleteAccount>(
-                    label: 'Account',
-                    controller: _assetAccountController,
-                    prefixIcon: Icons.account_balance_outlined,
-                    fetcher: (query) async {
-                      final response = await ref
-                          .read(autocompleteApiProvider)
-                          .getAccountsAC(
-                            query: query,
-                            types: BuiltList<AccountTypeFilter>([
-                              AccountTypeFilter.asset,
-                            ]),
-                            limit: 15,
-                          );
-                      return response.data?.toList() ?? [];
-                    },
-                    labelOf: (a) => a.name,
-                    onSelected: (a) => setState(() => _assetAccountId = a.id),
-                    onChanged: (_) => _assetAccountId = null,
-                  ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.xl),
+                  if (!_isSplit)
+                    _HeroAmountField(
+                      controller: _splits[0].amountController,
+                      color: color,
+                      autofocus: !widget.isEditing,
+                    )
+                  else
+                    Center(
+                      child: Column(
+                        children: [
+                          Text(
+                            'TOTAL',
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            _totalAmount.toStringAsFixed(2),
+                            style: Theme.of(context).textTheme.displayMedium
+                                ?.copyWith(fontSize: 30, color: color),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: AppSpacing.xl),
+                  _DateField(date: _date, onTap: _pickDate),
+                  const SizedBox(height: AppSpacing.lg),
+                  if (_accountLocked)
+                    _LockedAccountField(
+                      accountName: _assetAccountController.text,
+                      onChangePressed: () =>
+                          setState(() => _accountUnlocked = true),
+                    )
+                  else
+                    SearchPickerField<AutocompleteAccount>(
+                      label: 'Account',
+                      controller: _assetAccountController,
+                      prefixIcon: Icons.account_balance_outlined,
+                      fetcher: (query) async {
+                        final response = await ref
+                            .read(autocompleteApiProvider)
+                            .getAccountsAC(
+                              query: query,
+                              types: BuiltList<AccountTypeFilter>([
+                                AccountTypeFilter.asset,
+                              ]),
+                              limit: 15,
+                            );
+                        return response.data?.toList() ?? [];
+                      },
+                      labelOf: (a) => a.name,
+                      onSelected: (a) => setState(() => _assetAccountId = a.id),
+                      onChanged: (_) => _assetAccountId = null,
+                    ),
+                  const SizedBox(height: AppSpacing.lg),
                   SearchPickerField<AutocompleteAccount>(
                     label: _counterLabel,
                     controller: _counterAccountController,
@@ -492,53 +571,70 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                     onChanged: (_) => _counterAccountId = null,
                   ),
                   if (_isSplit) ...[
-                    const SizedBox(height: 16),
-                    TextFormField(
+                    const SizedBox(height: AppSpacing.lg),
+                    AppTextField(
+                      label: 'Split description',
                       controller: _groupTitleController,
-                      decoration: const InputDecoration(
-                        labelText: 'Split description',
-                        helperText:
-                            'Shown as the title for this group of splits',
-                        prefixIcon: Icon(Icons.call_split),
-                      ),
+                      prefixIcon: const Icon(Icons.call_split),
                     ),
                   ],
-                  const SizedBox(height: 20),
-                  for (var i = 0; i < _splits.length; i++)
-                    Padding(
-                      key: _splits[i].key,
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: _SplitRowFields(
-                        index: i,
-                        showLabel: _isSplit,
-                        showRemove: _splits.length > 1,
-                        row: _splits[i],
-                        onRemove: () => _removeSplit(_splits[i]),
-                        onAmountChanged: () => setState(() {}),
-                        categoryFetcher: (query) async {
+                  if (!_isSplit) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    AppTextField(
+                      label: 'Description',
+                      controller: _splits[0].descriptionController,
+                      prefixIcon: const Icon(Icons.short_text),
+                      validator: (value) =>
+                          (value == null || value.trim().isEmpty)
+                          ? 'Required'
+                          : null,
+                    ),
+                    if (_type != TransactionTypeProperty.transfer) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      SearchPickerField<AutocompleteCategory>(
+                        label: 'Category',
+                        controller: _splits[0].categoryController,
+                        hintText: 'None',
+                        prefixIcon: Icons.category_outlined,
+                        fetcher: (query) async {
                           final response = await ref
                               .read(autocompleteApiProvider)
                               .getCategoriesAC(query: query, limit: 15);
                           return response.data?.toList() ?? [];
                         },
+                        labelOf: (c) => c.name,
+                        onSelected: (_) {},
                       ),
-                    ),
+                    ],
+                  ] else
+                    for (var i = 0; i < _splits.length; i++)
+                      Padding(
+                        key: _splits[i].key,
+                        padding: const EdgeInsets.only(top: AppSpacing.lg),
+                        child: _SplitRowFields(
+                          index: i,
+                          showRemove: _splits.length > 1,
+                          row: _splits[i],
+                          onRemove: () => _removeSplit(_splits[i]),
+                          onAmountChanged: () => setState(() {}),
+                          categoryFetcher: (query) async {
+                            final response = await ref
+                                .read(autocompleteApiProvider)
+                                .getCategoriesAC(query: query, limit: 15);
+                            return response.data?.toList() ?? [];
+                          },
+                        ),
+                      ),
+                  const SizedBox(height: AppSpacing.sm),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
                       onPressed: _addSplit,
-                      icon: const Icon(Icons.add),
+                      icon: const Icon(Icons.add, size: 18),
                       label: const Text('Add split'),
                     ),
                   ),
-                  if (_isSplit) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      'Total: ${_totalAmount.toStringAsFixed(2)}',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ],
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.sm),
                   TagPickerField(
                     selectedTags: _tags,
                     onChanged: (tags) => setState(() => _tags = tags),
@@ -550,15 +646,10 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                     },
                   ),
                   if (_error != null) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Text(_error!, style: TextStyle(color: colors.expense)),
                   ],
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppSpacing.xl),
                   FilledButton(
                     onPressed: busy ? null : _submit,
                     child: _submitting
@@ -573,7 +664,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                                 : 'Add transaction',
                           ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppSpacing.xl),
                 ],
               ),
             ),
@@ -584,10 +675,174 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   }
 }
 
+class _HeroAmountField extends StatelessWidget {
+  const _HeroAmountField({
+    required this.controller,
+    required this.color,
+    required this.autofocus,
+  });
+
+  final TextEditingController controller;
+  final Color color;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(
+      context,
+    ).textTheme.displayMedium?.copyWith(fontSize: 38, color: color);
+    return TextFormField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textAlign: TextAlign.center,
+      autofocus: autofocus,
+      style: style,
+      decoration: InputDecoration(
+        filled: false,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        errorBorder: InputBorder.none,
+        focusedErrorBorder: InputBorder.none,
+        hintText: '0.00',
+        hintStyle: style?.copyWith(color: color.withValues(alpha: 0.3)),
+        prefixIcon: Icon(
+          Icons.payments_outlined,
+          color: color.withValues(alpha: 0.5),
+        ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 32),
+      ),
+      validator: (value) {
+        final amount = double.tryParse(value?.trim() ?? '');
+        if (amount == null || amount <= 0) return 'Enter a valid amount';
+        return null;
+      },
+    );
+  }
+}
+
+class _DateField extends StatelessWidget {
+  const _DateField({required this.date, required this.onTap});
+
+  final DateTime date;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'DATE',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: colors.text.withValues(alpha: 0.6),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Material(
+          color: colors.surface,
+          borderRadius: AppRadius.mediumBorder,
+          child: InkWell(
+            borderRadius: AppRadius.mediumBorder,
+            onTap: onTap,
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              decoration: BoxDecoration(
+                border: Border.all(color: colors.divider),
+                borderRadius: AppRadius.mediumBorder,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.event_outlined,
+                    size: 18,
+                    color: colors.text.withValues(alpha: 0.6),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Text(
+                    DateFormat.yMMMd().format(date),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LockedAccountField extends StatelessWidget {
+  const _LockedAccountField({
+    required this.accountName,
+    required this.onChangePressed,
+  });
+
+  final String accountName;
+  final VoidCallback onChangePressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'ACCOUNT',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: colors.text.withValues(alpha: 0.6),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            border: Border.all(color: colors.divider),
+            borderRadius: AppRadius.mediumBorder,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.account_balance_outlined,
+                size: 18,
+                color: colors.text.withValues(alpha: 0.6),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  accountName,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              TextButton(
+                onPressed: onChangePressed,
+                style: TextButton.styleFrom(
+                  minimumSize: Size.zero,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+                child: const Text('Change'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _SplitRowFields extends StatelessWidget {
   const _SplitRowFields({
     required this.index,
-    required this.showLabel,
     required this.showRemove,
     required this.row,
     required this.onRemove,
@@ -596,7 +851,6 @@ class _SplitRowFields extends StatelessWidget {
   });
 
   final int index;
-  final bool showLabel;
   final bool showRemove;
   final _SplitRow row;
   final VoidCallback onRemove;
@@ -606,37 +860,39 @@ class _SplitRowFields extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showLabel)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Split ${index + 1}',
-                    style: Theme.of(context).textTheme.labelLarge,
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'SPLIT ${index + 1}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.text.withValues(alpha: 0.6),
                   ),
                 ),
-                if (showRemove)
-                  IconButton(
-                    tooltip: 'Remove split',
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: onRemove,
-                    visualDensity: VisualDensity.compact,
-                  ),
-              ],
-            ),
+              ),
+              if (showRemove)
+                IconButton(
+                  tooltip: 'Remove split',
+                  icon: const Icon(Icons.close, size: 20),
+                  onPressed: onRemove,
+                  visualDensity: VisualDensity.compact,
+                ),
+            ],
           ),
-        TextFormField(
+        ),
+        AppTextField(
+          label: 'Amount',
           controller: row.amountController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Amount',
-            prefixIcon: Icon(Icons.payments_outlined),
-          ),
+          prefixIcon: const Icon(Icons.payments_outlined),
           onChanged: (_) => onAmountChanged(),
           validator: (value) {
             final amount = double.tryParse(value?.trim() ?? '');
@@ -644,17 +900,15 @@ class _SplitRowFields extends StatelessWidget {
             return null;
           },
         ),
-        const SizedBox(height: 16),
-        TextFormField(
+        const SizedBox(height: AppSpacing.lg),
+        AppTextField(
+          label: 'Description',
           controller: row.descriptionController,
-          decoration: const InputDecoration(
-            labelText: 'Description',
-            prefixIcon: Icon(Icons.short_text),
-          ),
+          prefixIcon: const Icon(Icons.short_text),
           validator: (value) =>
               (value == null || value.trim().isEmpty) ? 'Required' : null,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.lg),
         SearchPickerField<AutocompleteCategory>(
           label: 'Category',
           controller: row.categoryController,

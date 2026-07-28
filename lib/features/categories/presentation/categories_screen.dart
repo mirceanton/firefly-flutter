@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/theme/firefly_colors.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../application/categories_providers.dart';
 import 'category_form_sheet.dart';
@@ -16,36 +18,34 @@ class CategoriesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final categoriesAsync = ref.watch(categoriesListProvider);
 
-    return Scaffold(
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'categories-add',
-        onPressed: () => showCategoryFormSheet(context),
-        child: const Icon(Icons.add),
-      ),
-      body: RefreshIndicator(
-        onRefresh: () => ref.refresh(categoriesListProvider.future),
-        child: AsyncValueView(
-          value: categoriesAsync,
-          onRetry: () => ref.invalidate(categoriesListProvider),
-          data: (categories) {
-            if (categories.isEmpty) {
-              return ListView(
-                children: const [
-                  SizedBox(height: 120),
-                  Center(child: Text('No categories yet.')),
-                ],
-              );
-            }
-            return ListView.builder(
-              padding: const EdgeInsets.only(bottom: 80),
-              itemCount: categories.length,
-              itemBuilder: (context, index) {
-                final category = categories[index];
-                return _CategoryTile(category: category);
-              },
+    return RefreshIndicator(
+      onRefresh: () => ref.refresh(categoriesListProvider.future),
+      child: AsyncValueView(
+        value: categoriesAsync,
+        onRetry: () => ref.invalidate(categoriesListProvider),
+        data: (categories) {
+          if (categories.isEmpty) {
+            return ListView(
+              children: const [
+                SizedBox(height: 120),
+                Center(child: Text('No categories yet.')),
+              ],
             );
-          },
-        ),
+          }
+          return ListView.builder(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.xxl,
+            ),
+            itemCount: categories.length,
+            itemBuilder: (context, index) {
+              final category = categories[index];
+              return _CategoryTile(category: category);
+            },
+          );
+        },
       ),
     );
   }
@@ -58,19 +58,68 @@ class _CategoryTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.colors;
     final notes = category.attributes.notes;
-    return ListTile(
-      leading: const Icon(Icons.category_outlined),
-      title: Text(category.attributes.name),
-      subtitle: (notes != null && notes.isNotEmpty)
-          ? Text(notes, maxLines: 1, overflow: TextOverflow.ellipsis)
-          : null,
-      trailing: IconButton(
-        tooltip: 'Delete',
-        icon: const Icon(Icons.delete_outline),
-        onPressed: () => _delete(context, ref),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Material(
+        color: colors.surface,
+        borderRadius: AppRadius.mediumBorder,
+        child: InkWell(
+          borderRadius: AppRadius.mediumBorder,
+          onTap: () => showCategoryFormSheet(context, editing: category),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.md,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: colors.incomeTint,
+                    borderRadius: AppRadius.mediumBorder,
+                  ),
+                  child: Icon(
+                    Icons.folder_outlined,
+                    color: colors.income,
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        category.attributes.name,
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
+                      if (notes != null && notes.isNotEmpty)
+                        Text(
+                          notes,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Delete',
+                  icon: Icon(
+                    Icons.delete_outline,
+                    color: colors.text.withValues(alpha: 0.6),
+                  ),
+                  onPressed: () => _delete(context, ref),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
-      onTap: () => showCategoryFormSheet(context, editing: category),
     );
   }
 

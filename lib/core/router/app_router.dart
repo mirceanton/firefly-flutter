@@ -5,6 +5,7 @@ import '../../features/accounts/presentation/account_detail_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/organize/presentation/organize_screen.dart';
 import '../../features/reports/presentation/reports_screen.dart';
+import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/setup/presentation/setup_screen.dart';
 import '../../features/transactions/presentation/transaction_detail_screen.dart';
 import '../../features/transactions/presentation/transaction_edit_screen.dart';
@@ -78,7 +79,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/transactions/new',
-        builder: (context, state) => const TransactionFormScreen(),
+        builder: (context, state) => TransactionFormScreen(
+          preset: state.extra as TransactionFormPreset?,
+        ),
       ),
       GoRoute(
         path: '/transactions/:id',
@@ -94,6 +97,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/accounts/:id',
         builder: (context, state) =>
             AccountDetailScreen(accountId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => const SettingsScreen(),
       ),
     ],
   );

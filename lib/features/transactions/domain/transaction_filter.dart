@@ -29,6 +29,16 @@ class TransactionFilter {
       tagName == null &&
       (searchText == null || searchText!.trim().isEmpty);
 
+  /// Whether any filter dimension other than the free-text search is set —
+  /// drives the filter icon's badge, since search has its own always-visible
+  /// field.
+  bool get hasStructuredFilters =>
+      start != null ||
+      end != null ||
+      accountName != null ||
+      categoryName != null ||
+      tagName != null;
+
   TransactionFilter copyWith({
     DateTime? Function()? start,
     DateTime? Function()? end,

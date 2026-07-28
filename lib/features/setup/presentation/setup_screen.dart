@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/auth_state.dart';
 import '../../../core/config/env.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/theme/firefly_colors.dart';
+import '../../../core/widgets/app_text_field.dart';
 
 class SetupScreen extends ConsumerStatefulWidget {
   const SetupScreen({super.key});
@@ -61,91 +64,103 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            72,
+            AppSpacing.xl,
+            AppSpacing.xl,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: colors.transferTint,
+                      borderRadius: AppRadius.mediumBorder,
+                    ),
+                    child: Icon(
                       Icons.account_balance_wallet_outlined,
-                      size: 56,
-                      color: Theme.of(context).colorScheme.primary,
+                      color: colors.transfer,
+                      size: 26,
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Connect to Firefly III',
-                      style: Theme.of(context).textTheme.headlineSmall,
-                      textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  Text(
+                    'Connect to Firefly III',
+                    style: Theme.of(context).textTheme.headlineLarge,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Enter your instance URL and a Personal Access Token '
+                    '(Profile → OAuth → Personal Access Tokens).',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: colors.text.withValues(alpha: 0.65),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Enter your instance URL and a Personal Access Token '
-                      '(Profile → OAuth → Personal Access Tokens).',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                      textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppSpacing.xxl),
+                  AppTextField(
+                    label: 'Instance URL',
+                    controller: _urlController,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    hintText: 'https://firefly.example.com',
+                    prefixIcon: Icon(
+                      Icons.link,
+                      color: colors.text.withValues(alpha: 0.6),
                     ),
-                    const SizedBox(height: 32),
-                    TextFormField(
-                      controller: _urlController,
-                      keyboardType: TextInputType.url,
-                      autocorrect: false,
-                      decoration: const InputDecoration(
-                        labelText: 'Instance URL',
-                        hintText: 'https://firefly.example.com',
-                        prefixIcon: Icon(Icons.link),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Required';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  AppTextField(
+                    label: 'Personal Access Token',
+                    controller: _patController,
+                    obscureText: _obscurePat,
+                    autocorrect: false,
+                    prefixIcon: Icon(
+                      Icons.key_outlined,
+                      color: colors.text.withValues(alpha: 0.6),
+                    ),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscurePat
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        color: colors.text.withValues(alpha: 0.6),
                       ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Required';
-                        }
-                        return null;
-                      },
+                      onPressed: () =>
+                          setState(() => _obscurePat = !_obscurePat),
                     ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _patController,
-                      obscureText: _obscurePat,
-                      autocorrect: false,
-                      decoration: InputDecoration(
-                        labelText: 'Personal Access Token',
-                        prefixIcon: const Icon(Icons.key_outlined),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePat
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
-                          onPressed: () =>
-                              setState(() => _obscurePat = !_obscurePat),
-                        ),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Required';
-                        }
-                        return null;
-                      },
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 16),
-                      Text(
-                        _error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                    const SizedBox(height: 24),
-                    FilledButton(
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Required';
+                      }
+                      return null;
+                    },
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    Text(_error!, style: TextStyle(color: colors.expense)),
+                  ],
+                  const SizedBox(height: AppSpacing.xl),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
                       onPressed: _submitting ? null : _submit,
                       child: _submitting
                           ? const SizedBox(
@@ -157,8 +172,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                             )
                           : const Text('Connect'),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
