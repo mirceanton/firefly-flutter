@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/accounts/presentation/account_detail_screen.dart';
 import '../../features/accounts/presentation/accounts_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
+import '../../features/lock/presentation/lock_screen.dart';
 import '../../features/organize/presentation/organize_item_detail_screen.dart';
 import '../../features/organize/presentation/organize_screen.dart';
 import '../../features/reports/presentation/reports_screen.dart';
@@ -14,28 +15,31 @@ import '../../features/transactions/presentation/transaction_detail_screen.dart'
 import '../../features/transactions/presentation/transaction_edit_screen.dart';
 import '../../features/transactions/presentation/transaction_form_screen.dart';
 import '../../features/transactions/presentation/transactions_screen.dart';
+import '../auth/app_lock_providers.dart';
 import '../auth/auth_state.dart';
 import '../widgets/adaptive_scaffold.dart';
 import '../widgets/splash_screen.dart';
 
-/// Bridges `authNotifierProvider` changes to go_router's `refreshListenable`
-/// so the *same* GoRouter instance re-evaluates its redirect against
-/// whatever the current location actually is. Building the router itself
-/// from a `ref.watch(authNotifierProvider)` (the previous approach) meant
-/// Riverpod reconstructed the whole `GoRouter(...)` — routes, navigation
-/// history and all — on every auth-state change, which resets it back to
-/// `initialLocation` rather than wherever the user actually is. That silently
-/// broke the setup form: submitting sends auth state through loading then
-/// error, so the router got rebuilt twice per attempt, each time discarding
-/// the in-progress SetupScreen (and whatever error it was about to show).
-class _AuthRefreshListenable extends ChangeNotifier {
-  _AuthRefreshListenable(Ref ref) {
+/// Bridges auth/app-lock state changes to go_router's `refreshListenable` so
+/// the *same* GoRouter instance re-evaluates its redirect against whatever
+/// the current location actually is. Building the router itself from a
+/// `ref.watch(...)` (the previous approach) meant Riverpod reconstructed the
+/// whole `GoRouter(...)` — routes, navigation history and all — on every
+/// change, which resets it back to `initialLocation` rather than wherever
+/// the user actually is. That silently broke the setup form: submitting
+/// sends auth state through loading then error, so the router got rebuilt
+/// twice per attempt, each time discarding the in-progress SetupScreen (and
+/// whatever error it was about to show).
+class _RouterRefreshListenable extends ChangeNotifier {
+  _RouterRefreshListenable(Ref ref) {
     ref.listen(authNotifierProvider, (_, _) => notifyListeners());
+    ref.listen(appLockEnabledProvider, (_, _) => notifyListeners());
+    ref.listen(appUnlockedProvider, (_, _) => notifyListeners());
   }
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final refresh = _AuthRefreshListenable(ref);
+  final refresh = _RouterRefreshListenable(ref);
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
@@ -48,7 +52,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         data: (auth) {
           final authenticated = auth is Authenticated;
           if (!authenticated) return loc == '/setup' ? null : '/setup';
-          if (loc == '/setup' || loc == '/splash') return '/dashboard';
+
+          final lockEnabledAsync = ref.read(appLockEnabledProvider);
+          if (!lockEnabledAsync.hasValue) {
+            // Still reading the app-lock preference — hold on splash
+            // rather than risk a flash of real content before knowing
+            // whether it needs to be gated.
+            return loc == '/splash' ? null : '/splash';
+          }
+          if (lockEnabledAsync.value! && !ref.read(appUnlockedProvider)) {
+            return loc == '/lock' ? null : '/lock';
+          }
+          if (loc == '/setup' || loc == '/splash' || loc == '/lock') {
+            return '/dashboard';
+          }
           return null;
         },
         // Not redirecting away from '/setup' while loading matters: a
@@ -67,6 +84,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SplashScreen(),
       ),
       GoRoute(path: '/setup', builder: (context, state) => const SetupScreen()),
+      GoRoute(path: '/lock', builder: (context, state) => const LockScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             AdaptiveScaffold(navigationShell: navigationShell),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/auth/app_lock_providers.dart';
 import '../../../core/auth/auth_state.dart';
 import '../../../core/network/firefly_api.dart';
 import '../../../core/theme/design_tokens.dart';
@@ -122,6 +123,10 @@ class SettingsScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: AppSpacing.xxl),
+                Text('SECURITY', style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: AppSpacing.md),
+                const _AppLockToggle(),
                 const SizedBox(height: AppSpacing.xxl),
                 OutlinedButton.icon(
                   onPressed: () => _disconnect(context, ref),
@@ -333,6 +338,64 @@ class _SavingsAccountsPicker extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _AppLockToggle extends ConsumerWidget {
+  const _AppLockToggle();
+
+  Future<void> _onChanged(
+    BuildContext context,
+    WidgetRef ref,
+    bool enable,
+  ) async {
+    final notifier = ref.read(appLockEnabledProvider.notifier);
+    if (!enable) {
+      await notifier.setEnabled(false);
+      return;
+    }
+    final auth = ref.read(localAuthProvider);
+    if (!await isBiometricLockSupported(auth)) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              "This device doesn't support biometric or device unlock.",
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    final confirmed = await tryAuthenticate(
+      auth,
+      reason: 'Confirm to enable app lock',
+    );
+    if (confirmed) {
+      await notifier.setEnabled(true);
+    } else if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not verify — app lock was not enabled.'),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appLockAsync = ref.watch(appLockEnabledProvider);
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: const Text('App lock'),
+      subtitle: const Text(
+        'Require fingerprint, face, or device unlock to open the app.',
+      ),
+      value: appLockAsync.value ?? false,
+      onChanged: appLockAsync.isLoading
+          ? null
+          : (enable) => _onChanged(context, ref, enable),
     );
   }
 }

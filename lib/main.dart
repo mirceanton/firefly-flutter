@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/auth/app_lock_providers.dart';
 import 'core/auth/auth_state.dart';
 import 'core/offline/connectivity.dart';
 import 'core/offline/offline_queue.dart';
@@ -11,11 +12,40 @@ void main() {
   runApp(const ProviderScope(child: FireflyApp()));
 }
 
-class FireflyApp extends ConsumerWidget {
+class FireflyApp extends ConsumerStatefulWidget {
   const FireflyApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FireflyApp> createState() => _FireflyAppState();
+}
+
+class _FireflyAppState extends ConsumerState<FireflyApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Re-lock on every return to the background, not just cold start —
+  // otherwise "app lock" would only ever challenge once per process
+  // lifetime, which can span days. Only matters once actually unlocked
+  // (nothing to re-lock before then) and while lock is enabled at all.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.paused) return;
+    if (ref.read(appLockEnabledProvider).value != true) return;
+    ref.read(appUnlockedProvider.notifier).lock();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
 
     // Sync on reconnect, and once on (re)authentication — covers both "came
