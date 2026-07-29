@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/network/firefly_api.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/theme/firefly_colors.dart';
+import '../../../core/widgets/app_segmented_control.dart';
 import '../../../core/widgets/search_picker_field.dart';
 import '../application/transactions_providers.dart';
 import '../domain/transaction_filter.dart';
@@ -82,6 +85,7 @@ class _TransactionFilterSheetState
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final dateFormat = DateFormat.yMMMd();
     final rangeLabel = _draft.start != null && _draft.end != null
         ? '${dateFormat.format(_draft.start!)} – ${dateFormat.format(_draft.end!)}'
@@ -108,6 +112,36 @@ class _TransactionFilterSheetState
               onPressed: _pickDateRange,
               icon: const Icon(Icons.date_range_outlined),
               label: Text(rangeLabel),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'TYPE',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: colors.text.withValues(alpha: 0.6),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            AppSegmentedControl<TransactionTypeProperty?>(
+              segments: const [
+                AppSegment(value: null, label: 'All'),
+                AppSegment(
+                  value: TransactionTypeProperty.withdrawal,
+                  label: 'Expense',
+                ),
+                AppSegment(
+                  value: TransactionTypeProperty.deposit,
+                  label: 'Income',
+                ),
+                AppSegment(
+                  value: TransactionTypeProperty.transfer,
+                  label: 'Transfer',
+                ),
+              ],
+              selected: _draft.type,
+              onChanged: (value) =>
+                  setState(() => _draft = _draft.copyWith(type: () => value)),
             ),
             const SizedBox(height: 12),
             SearchPickerField<AutocompleteAccount>(
@@ -143,13 +177,31 @@ class _TransactionFilterSheetState
                 return response.data?.toList() ?? [];
               },
               labelOf: (c) => c.name,
-              onSelected: (c) =>
-                  _draft = _draft.copyWith(categoryName: () => c.name),
+              onSelected: (c) => setState(() {
+                _draft = _draft.copyWith(
+                  categoryName: () => c.name,
+                  noCategory: false,
+                );
+              }),
               onChanged: (value) {
                 if (value.isEmpty) {
                   _draft = _draft.copyWith(categoryName: () => null);
                 }
               },
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text('No category'),
+              value: _draft.noCategory,
+              onChanged: (checked) => setState(() {
+                _draft = _draft.copyWith(noCategory: checked ?? false);
+                if (checked ?? false) {
+                  _categoryController.clear();
+                  _draft = _draft.copyWith(categoryName: () => null);
+                }
+              }),
             ),
             const SizedBox(height: 12),
             SearchPickerField<AutocompleteTag>(
