@@ -188,6 +188,10 @@ class _HeroPageView extends ConsumerWidget {
           kicker: 'SAVINGS',
           color: colors.transfer,
           totalsAsync: ref.watch(dashboardSavingsTotalProvider),
+          // Unlike Expenses/Income (always non-negative sums), the accounts
+          // balance-delta mode can be genuinely negative — money pulled back
+          // out of savings — and that sign matters, so show it explicitly.
+          showSign: true,
         );
     }
   }
@@ -198,11 +202,13 @@ class _AmountPage extends StatelessWidget {
     required this.kicker,
     required this.color,
     required this.totalsAsync,
+    this.showSign = false,
   });
 
   final String kicker;
   final Color color;
   final AsyncValue<List<CurrencyTotal>> totalsAsync;
+  final bool showSign;
 
   @override
   Widget build(BuildContext context) {
@@ -231,7 +237,10 @@ class _AmountPage extends StatelessWidget {
               children: [
                 for (final total in totals)
                   Text(
-                    Money(total.total, total.currencyCode).format(),
+                    Money(
+                      total.total,
+                      total.currencyCode,
+                    ).format(showSign: showSign),
                     style: Theme.of(
                       context,
                     ).textTheme.displayMedium?.copyWith(color: color),
