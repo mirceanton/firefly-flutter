@@ -6,7 +6,7 @@
          APKs could not make any network request at all. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="firefly_flutter"
+        android:label="FireFly Companion"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
