@@ -2,10 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/design_tokens.dart';
 import '../../../core/widgets/app_segmented_control.dart';
-import '../../../core/widgets/section_kicker.dart';
 import '../../categories/presentation/categories_screen.dart';
-import '../../categories/presentation/category_form_sheet.dart';
-import '../../tags/presentation/tag_form_sheet.dart';
 import '../../tags/presentation/tags_screen.dart';
 
 enum _OrganizeTab { categories, tags }
@@ -31,28 +28,6 @@ class _OrganizeScreenState extends State<OrganizeScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                0,
-              ),
-              child: SectionKicker(
-                'Organize',
-                trailing: OutlinedButton.icon(
-                  onPressed: () => isCategories
-                      ? showCategoryFormSheet(context)
-                      : showTagFormSheet(context),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: Text(isCategories ? 'Add category' : 'Add tag'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                  ),
-                ),
-              ),
-            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg,

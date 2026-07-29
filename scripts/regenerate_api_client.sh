@@ -26,6 +26,27 @@ if [[ "${1:-}" != "" ]]; then
     -o "$SPEC_PATH"
 fi
 
+echo "Patching known spec gaps..."
+# Firefly's published spec omits "Category" from AttachableType, but the live
+# server accepts and round-trips attachments with attachable_type=Category
+# (verified empirically against a real instance — the web UI relies on this).
+# Idempotent: only inserts if not already present, so re-running is safe.
+python3 - "$SPEC_PATH" <<'EOF'
+import sys
+path = sys.argv[1]
+with open(path) as f:
+    text = f.read()
+marker = "    AttachableType:"
+start = text.index(marker)
+block_end = text.index("\n    ", start + len(marker))
+block = text[start:block_end]
+if "Category" not in block:
+    block = block.replace("        - Tag", "        - Tag\n        - Category")
+    text = text[:start] + block + text[block_end:]
+    with open(path, "w") as f:
+        f.write(text)
+EOF
+
 echo "Generating Dart Dio client from $SPEC_PATH..."
 npx --yes @openapitools/openapi-generator-cli generate \
   -i "$SPEC_PATH" \

@@ -9,7 +9,10 @@ import '../../../core/network/firefly_exception.dart';
 import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
 import '../../../core/widgets/async_value_view.dart';
+import '../../../core/widgets/searchable_alphabet_list.dart';
+import '../../organize/presentation/item_icon_badge.dart';
 import '../application/tags_providers.dart';
+import 'tag_form_sheet.dart';
 
 class TagsScreen extends ConsumerWidget {
   const TagsScreen({super.key});
@@ -24,29 +27,21 @@ class TagsScreen extends ConsumerWidget {
         value: tagsAsync,
         onRetry: () => ref.invalidate(tagsListProvider),
         data: (tags) {
-          if (tags.isEmpty) {
-            return ListView(
-              children: const [
-                SizedBox(height: 120),
-                Center(child: Text('No tags yet.')),
-              ],
-            );
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.sm,
-              AppSpacing.lg,
-              AppSpacing.xxl,
-            ),
-            itemCount: tags.length,
-            itemBuilder: (context, index) => _TagTile(tag: tags[index]),
+          return SearchableAlphabetList<TagRead>(
+            items: tags,
+            labelOf: (tag) => tag.attributes.tag,
+            tileBuilder: (context, tag) => _TagTile(tag: tag),
+            searchHint: 'Search tags',
+            emptyLabel: 'No tags yet.',
+            noResultsLabel: 'No tags match your search.',
           );
         },
       ),
     );
   }
 }
+
+enum _TagAction { edit, delete }
 
 class _TagTile extends ConsumerWidget {
   const _TagTile({required this.tag});
@@ -74,18 +69,12 @@ class _TagTile extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: colors.transferTint,
-                    borderRadius: AppRadius.mediumBorder,
-                  ),
-                  child: Icon(
-                    Icons.label_outline,
-                    color: colors.transfer,
-                    size: 18,
-                  ),
+                ItemIconBadge(
+                  type: AttachableType.tag,
+                  modelId: tag.id,
+                  fallbackIcon: Icons.label_outline,
+                  tint: colors.transfer,
+                  tintBg: colors.transferTint,
                 ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
@@ -106,13 +95,27 @@ class _TagTile extends ConsumerWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Delete',
+                PopupMenuButton<_TagAction>(
+                  tooltip: 'More',
                   icon: Icon(
-                    Icons.delete_outline,
+                    Icons.more_vert,
                     color: colors.text.withValues(alpha: 0.6),
                   ),
-                  onPressed: () => _delete(context, ref),
+                  onSelected: (action) {
+                    switch (action) {
+                      case _TagAction.edit:
+                        showTagFormSheet(context, editing: tag);
+                      case _TagAction.delete:
+                        _delete(context, ref);
+                    }
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: _TagAction.edit, child: Text('Edit')),
+                    PopupMenuItem(
+                      value: _TagAction.delete,
+                      child: Text('Delete'),
+                    ),
+                  ],
                 ),
               ],
             ),

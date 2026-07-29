@@ -9,7 +9,10 @@ import '../../../core/network/firefly_exception.dart';
 import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
 import '../../../core/widgets/async_value_view.dart';
+import '../../../core/widgets/searchable_alphabet_list.dart';
+import '../../organize/presentation/item_icon_badge.dart';
 import '../application/categories_providers.dart';
+import 'category_form_sheet.dart';
 
 class CategoriesScreen extends ConsumerWidget {
   const CategoriesScreen({super.key});
@@ -24,32 +27,22 @@ class CategoriesScreen extends ConsumerWidget {
         value: categoriesAsync,
         onRetry: () => ref.invalidate(categoriesListProvider),
         data: (categories) {
-          if (categories.isEmpty) {
-            return ListView(
-              children: const [
-                SizedBox(height: 120),
-                Center(child: Text('No categories yet.')),
-              ],
-            );
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.sm,
-              AppSpacing.lg,
-              AppSpacing.xxl,
-            ),
-            itemCount: categories.length,
-            itemBuilder: (context, index) {
-              final category = categories[index];
-              return _CategoryTile(category: category);
-            },
+          return SearchableAlphabetList<CategoryRead>(
+            items: categories,
+            labelOf: (category) => category.attributes.name,
+            tileBuilder: (context, category) =>
+                _CategoryTile(category: category),
+            searchHint: 'Search categories',
+            emptyLabel: 'No categories yet.',
+            noResultsLabel: 'No categories match your search.',
           );
         },
       ),
     );
   }
 }
+
+enum _CategoryAction { edit, delete }
 
 class _CategoryTile extends ConsumerWidget {
   const _CategoryTile({required this.category});
@@ -75,18 +68,12 @@ class _CategoryTile extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: colors.incomeTint,
-                    borderRadius: AppRadius.mediumBorder,
-                  ),
-                  child: Icon(
-                    Icons.folder_outlined,
-                    color: colors.income,
-                    size: 18,
-                  ),
+                ItemIconBadge(
+                  type: AttachableType.category,
+                  modelId: category.id,
+                  fallbackIcon: Icons.folder_outlined,
+                  tint: colors.income,
+                  tintBg: colors.incomeTint,
                 ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
@@ -107,13 +94,30 @@ class _CategoryTile extends ConsumerWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Delete',
+                PopupMenuButton<_CategoryAction>(
+                  tooltip: 'More',
                   icon: Icon(
-                    Icons.delete_outline,
+                    Icons.more_vert,
                     color: colors.text.withValues(alpha: 0.6),
                   ),
-                  onPressed: () => _delete(context, ref),
+                  onSelected: (action) {
+                    switch (action) {
+                      case _CategoryAction.edit:
+                        showCategoryFormSheet(context, editing: category);
+                      case _CategoryAction.delete:
+                        _delete(context, ref);
+                    }
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(
+                      value: _CategoryAction.edit,
+                      child: Text('Edit'),
+                    ),
+                    PopupMenuItem(
+                      value: _CategoryAction.delete,
+                      child: Text('Delete'),
+                    ),
+                  ],
                 ),
               ],
             ),

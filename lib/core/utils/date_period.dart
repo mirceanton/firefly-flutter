@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 /// A selectable relative time window (Reports' period dropdown, Account
 /// detail's balance-history/transactions filter, ...).
@@ -51,4 +52,18 @@ enum DatePeriod {
         return DateTimeRange(start: DateTime(today.year, 1, 1), end: today);
     }
   }
+}
+
+/// "Jul 1 – Jul 29" (year shown only when it's not the current year, or when
+/// the range spans two different years).
+String formatDateRangeLabel(DateTimeRange range) {
+  final currentYear = DateTime.now().year;
+  final sameYear = range.start.year == range.end.year;
+  final startFormat = sameYear && range.start.year == currentYear
+      ? DateFormat.MMMd()
+      : DateFormat.MMMd().add_y();
+  final endFormat = range.end.year == currentYear
+      ? DateFormat.MMMd()
+      : DateFormat.MMMd().add_y();
+  return '${startFormat.format(range.start)} – ${endFormat.format(range.end)}';
 }

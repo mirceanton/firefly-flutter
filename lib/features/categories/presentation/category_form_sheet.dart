@@ -8,29 +8,33 @@ import '../../../core/network/firefly_exception.dart';
 import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/markdown_edit_field.dart';
+import '../../organize/application/item_icon_providers.dart';
+import '../../organize/domain/item_icon.dart';
+import '../../organize/presentation/icon_picker_field.dart';
 import '../application/categories_providers.dart';
 
 Future<void> showCategoryFormSheet(
   BuildContext context, {
   CategoryRead? editing,
 }) {
-  return showDialog<void>(
+  return showModalBottomSheet<void>(
     context: context,
-    builder: (context) => _CategoryFormDialog(editing: editing),
+    isScrollControlled: true,
+    builder: (context) => _CategoryFormSheet(editing: editing),
   );
 }
 
-class _CategoryFormDialog extends ConsumerStatefulWidget {
-  const _CategoryFormDialog({this.editing});
+class _CategoryFormSheet extends ConsumerStatefulWidget {
+  const _CategoryFormSheet({this.editing});
 
   final CategoryRead? editing;
 
   @override
-  ConsumerState<_CategoryFormDialog> createState() =>
-      _CategoryFormDialogState();
+  ConsumerState<_CategoryFormSheet> createState() => _CategoryFormSheetState();
 }
 
-class _CategoryFormDialogState extends ConsumerState<_CategoryFormDialog> {
+class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
   final _formKey = GlobalKey<FormState>();
   late final _nameController = TextEditingController(
     text: widget.editing?.attributes.name ?? '',
@@ -40,8 +44,23 @@ class _CategoryFormDialogState extends ConsumerState<_CategoryFormDialog> {
   );
   bool _submitting = false;
   String? _error;
+  ItemIcon? _persistedIcon;
+  PendingIconChange _iconChange = const KeepIcon();
 
   bool get _isEditing => widget.editing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final editing = widget.editing;
+    if (editing != null) {
+      ref
+          .read(itemIconProvider((AttachableType.category, editing.id)).future)
+          .then((icon) {
+            if (mounted) setState(() => _persistedIcon = icon);
+          });
+    }
+  }
 
   @override
   void dispose() {
@@ -59,6 +78,7 @@ class _CategoryFormDialogState extends ConsumerState<_CategoryFormDialog> {
     try {
       final name = _nameController.text.trim();
       final notes = _notesController.text.trim();
+      final String categoryId;
       if (_isEditing) {
         final update = CategoryUpdateBuilder()
           ..name = name
@@ -69,14 +89,22 @@ class _CategoryFormDialogState extends ConsumerState<_CategoryFormDialog> {
               id: widget.editing!.id,
               categoryUpdate: update.build(),
             );
+        categoryId = widget.editing!.id;
       } else {
         final store = CategoryStoreBuilder()
           ..name = name
           ..notes = notes;
-        await ref
+        final created = await ref
             .read(categoriesApiProvider)
             .storeCategory(categoryStore: store.build());
+        categoryId = created.data!.data.id;
       }
+      await applyPendingIconChange(
+        ref,
+        change: _iconChange,
+        type: AttachableType.category,
+        modelId: categoryId,
+      );
       ref.invalidate(categoriesListProvider);
       if (mounted) Navigator.of(context).pop();
     } on DioException catch (e) {
@@ -89,56 +117,97 @@ class _CategoryFormDialogState extends ConsumerState<_CategoryFormDialog> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return AlertDialog(
-      title: Text(_isEditing ? 'Edit category' : 'New category'),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppTextField(
-                label: 'Name',
-                controller: _nameController,
-                autofocus: !_isEditing,
-                prefixIcon: const Icon(Icons.category_outlined),
-                validator: (value) =>
-                    (value == null || value.trim().isEmpty) ? 'Required' : null,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              AppTextField(
-                label: 'Notes',
-                controller: _notesController,
-                prefixIcon: const Icon(Icons.notes_outlined),
-                minLines: 1,
-                maxLines: 3,
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: AppSpacing.md),
-                Text(_error!, style: TextStyle(color: colors.expense)),
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            AppSpacing.lg,
+          ),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+                    decoration: BoxDecoration(
+                      color: colors.divider,
+                      borderRadius: AppRadius.smallBorder,
+                    ),
+                  ),
+                ),
+                Text(
+                  _isEditing ? 'Edit category' : 'New category',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                AppTextField(
+                  label: 'Name',
+                  controller: _nameController,
+                  autofocus: !_isEditing,
+                  prefixIcon: const Icon(Icons.category_outlined),
+                  validator: (value) => (value == null || value.trim().isEmpty)
+                      ? 'Required'
+                      : null,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                IconPickerField(
+                  persistedIcon: _persistedIcon,
+                  pending: _iconChange,
+                  fallbackIcon: Icons.folder_outlined,
+                  onChanged: (change) => setState(() => _iconChange = change),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                MarkdownEditField(
+                  controller: _notesController,
+                  label: 'Description',
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Text(_error!, style: TextStyle(color: colors.expense)),
+                ],
+                const SizedBox(height: AppSpacing.xl),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _submitting
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _submitting ? null : _submit,
+                        child: _submitting
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                ),
+                              )
+                            : Text(_isEditing ? 'Save' : 'Add'),
+                      ),
+                    ),
+                  ],
+                ),
               ],
-            ],
+            ),
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _submitting ? null : _submit,
-          child: _submitting
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2.5),
-                )
-              : Text(_isEditing ? 'Save' : 'Add'),
-        ),
-      ],
     );
   }
 }

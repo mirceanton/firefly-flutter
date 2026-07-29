@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
+import '../../../core/utils/date_period.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../../../core/widgets/period_dropdown.dart';
@@ -17,6 +18,7 @@ class ReportsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final period = ref.watch(reportPeriodProvider);
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
@@ -36,7 +38,7 @@ class ReportsScreen extends ConsumerWidget {
             ),
             children: [
               SectionKicker(
-                'Reports',
+                formatDateRangeLabel(period.range()),
                 trailing: const _ReportsPeriodDropdown(),
               ),
               const SizedBox(height: AppSpacing.xl),

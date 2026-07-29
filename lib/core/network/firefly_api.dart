@@ -19,6 +19,13 @@ FireflyApiClient buildFireflyClient(FireflyCredentials credentials) {
       baseUrl: '$baseUrl/api',
       connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 20),
+      // Without this, Firefly's Laravel backend can't tell an XHR apart from
+      // a browser navigation and responds to validation failures (422) with
+      // a redirect-to-login-flavored 302 instead of a JSON error body. On
+      // web that redirect then gets blocked by CORS before Dio ever sees a
+      // status code, surfacing as an opaque "connection error" instead of
+      // the actual field-level validation message.
+      headers: {'Accept': 'application/json'},
     ),
   );
   if (kDebugMode) {
@@ -52,6 +59,9 @@ final categoriesApiProvider = Provider<CategoriesApi>(
 );
 final tagsApiProvider = Provider<TagsApi>(
   (ref) => ref.watch(fireflyApiClientProvider).getTagsApi(),
+);
+final attachmentsApiProvider = Provider<AttachmentsApi>(
+  (ref) => ref.watch(fireflyApiClientProvider).getAttachmentsApi(),
 );
 final chartsApiProvider = Provider<ChartsApi>(
   (ref) => ref.watch(fireflyApiClientProvider).getChartsApi(),

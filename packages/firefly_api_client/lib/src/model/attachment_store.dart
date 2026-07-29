@@ -24,7 +24,7 @@ abstract class AttachmentStore implements Built<AttachmentStore, AttachmentStore
 
   @BuiltValueField(wireName: r'attachable_type')
   AttachableType get attachableType;
-  // enum attachableTypeEnum {  Account,  Budget,  Bill,  TransactionJournal,  PiggyBank,  Tag,  };
+  // enum attachableTypeEnum {  Account,  Budget,  Bill,  TransactionJournal,  PiggyBank,  Tag,  Category,  };
 
   /// ID of the model this attachment is linked to.
   @BuiltValueField(wireName: r'attachable_id')

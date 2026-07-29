@@ -25419,6 +25419,7 @@ components:
         - TransactionJournal
         - PiggyBank
         - Tag
+        - Category
     AutoBudgetPeriod:
       type: string
       format: string

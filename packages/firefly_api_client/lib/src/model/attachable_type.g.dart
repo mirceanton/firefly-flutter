@@ -13,6 +13,7 @@ const AttachableType _$transactionJournal =
     const AttachableType._('transactionJournal');
 const AttachableType _$piggyBank = const AttachableType._('piggyBank');
 const AttachableType _$tag = const AttachableType._('tag');
+const AttachableType _$category = const AttachableType._('category');
 
 AttachableType _$valueOf(String name) {
   switch (name) {
@@ -28,6 +29,8 @@ AttachableType _$valueOf(String name) {
       return _$piggyBank;
     case 'tag':
       return _$tag;
+    case 'category':
+      return _$category;
     default:
       throw ArgumentError(name);
   }
@@ -41,6 +44,7 @@ final BuiltSet<AttachableType> _$values =
   _$transactionJournal,
   _$piggyBank,
   _$tag,
+  _$category,
 ]);
 
 class _$AttachableTypeMeta {
@@ -51,6 +55,7 @@ class _$AttachableTypeMeta {
   AttachableType get transactionJournal => _$transactionJournal;
   AttachableType get piggyBank => _$piggyBank;
   AttachableType get tag => _$tag;
+  AttachableType get category => _$category;
   AttachableType valueOf(String name) => _$valueOf(name);
   BuiltSet<AttachableType> get values => _$values;
 }
@@ -72,6 +77,7 @@ class _$AttachableTypeSerializer
     'transactionJournal': 'TransactionJournal',
     'piggyBank': 'PiggyBank',
     'tag': 'Tag',
+    'category': 'Category',
   };
   static const Map<Object, String> _fromWire = const <Object, String>{
     'Account': 'account',
@@ -80,6 +86,7 @@ class _$AttachableTypeSerializer
     'TransactionJournal': 'transactionJournal',
     'PiggyBank': 'piggyBank',
     'Tag': 'tag',
+    'Category': 'category',
   };
 
   @override

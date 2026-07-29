@@ -20,7 +20,7 @@ class AdaptiveScaffold extends StatelessWidget {
   static const _destinations = [
     _Destination(icon: Icons.home_outlined, label: 'Dashboard'),
     _Destination(icon: Icons.receipt_long_outlined, label: 'Transactions'),
-    _Destination(icon: Icons.folder_outlined, label: 'Organize'),
+    _Destination(icon: Icons.folder_outlined, label: 'Classification'),
     _Destination(icon: Icons.pie_chart_outline, label: 'Reports'),
   ];
 

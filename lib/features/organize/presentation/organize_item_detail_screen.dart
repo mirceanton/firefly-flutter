@@ -18,9 +18,12 @@ import '../../tags/presentation/tag_form_sheet.dart';
 import '../../transactions/presentation/date_grouped_transaction_list.dart';
 import '../application/organize_detail_providers.dart';
 import '../domain/spending_bucket.dart';
+import 'item_icon_badge.dart';
 import 'spending_bar_chart.dart';
 
 enum OrganizeItemType { category, tag }
+
+enum _DetailAction { edit, delete }
 
 /// Routes to the category- or tag-specific body — both share the same
 /// layout (period-scoped spending chart + date-grouped transaction list)
@@ -62,6 +65,11 @@ class _CategoryDetailScreen extends ConsumerWidget {
 
     return _OrganizeDetailScaffold(
       title: category?.attributes.name ?? 'Category',
+      iconType: AttachableType.category,
+      iconModelId: categoryId,
+      iconFallback: Icons.folder_outlined,
+      iconTint: context.colors.income,
+      iconTintBg: context.colors.incomeTint,
       transactionsAsync: transactionsAsync,
       matches: (split) => split.categoryId == categoryId,
       emptyLabel: 'No transactions for this category in this period.',
@@ -133,6 +141,11 @@ class _TagDetailScreen extends ConsumerWidget {
 
     return _OrganizeDetailScaffold(
       title: tag?.attributes.tag ?? 'Tag',
+      iconType: AttachableType.tag,
+      iconModelId: tag?.id,
+      iconFallback: Icons.label_outline,
+      iconTint: context.colors.transfer,
+      iconTintBg: context.colors.transferTint,
       transactionsAsync: transactionsAsync,
       matches: (split) => split.tags?.contains(tagName) ?? false,
       emptyLabel: 'No transactions for this tag in this period.',
@@ -190,6 +203,11 @@ class _TagDetailScreen extends ConsumerWidget {
 class _OrganizeDetailScaffold extends ConsumerWidget {
   const _OrganizeDetailScaffold({
     required this.title,
+    required this.iconType,
+    required this.iconModelId,
+    required this.iconFallback,
+    required this.iconTint,
+    required this.iconTintBg,
     required this.transactionsAsync,
     required this.matches,
     required this.emptyLabel,
@@ -199,6 +217,11 @@ class _OrganizeDetailScaffold extends ConsumerWidget {
   });
 
   final String title;
+  final AttachableType iconType;
+  final String? iconModelId;
+  final IconData iconFallback;
+  final Color iconTint;
+  final Color iconTintBg;
   final AsyncValue<List<TransactionRead>> transactionsAsync;
   final bool Function(TransactionSplit split) matches;
   final String emptyLabel;
@@ -212,7 +235,22 @@ class _OrganizeDetailScaffold extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(title, overflow: TextOverflow.ellipsis),
+        title: Row(
+          children: [
+            if (iconModelId != null) ...[
+              ItemIconBadge(
+                type: iconType,
+                modelId: iconModelId!,
+                fallbackIcon: iconFallback,
+                tint: iconTint,
+                tintBg: iconTintBg,
+                size: 28,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+            ],
+            Expanded(child: Text(title, overflow: TextOverflow.ellipsis)),
+          ],
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: AppSpacing.sm),
@@ -222,17 +260,29 @@ class _OrganizeDetailScaffold extends ConsumerWidget {
                   ref.read(organizeDetailPeriodProvider.notifier).set(p),
             ),
           ),
-          if (onEdit != null)
-            IconButton(
-              tooltip: 'Edit',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: onEdit,
-            ),
-          if (onDelete != null)
-            IconButton(
-              tooltip: 'Delete',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: onDelete,
+          if (onEdit != null || onDelete != null)
+            PopupMenuButton<_DetailAction>(
+              tooltip: 'More',
+              onSelected: (action) {
+                switch (action) {
+                  case _DetailAction.edit:
+                    onEdit?.call();
+                  case _DetailAction.delete:
+                    onDelete?.call();
+                }
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: _DetailAction.edit,
+                  enabled: onEdit != null,
+                  child: const Text('Edit'),
+                ),
+                PopupMenuItem(
+                  value: _DetailAction.delete,
+                  enabled: onDelete != null,
+                  child: const Text('Delete'),
+                ),
+              ],
             ),
         ],
       ),
