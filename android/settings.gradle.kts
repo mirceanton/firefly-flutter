@@ -19,11 +19,6 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    // Pinned below 9.x: the jni package (pulled in transitively via
-    // flutter_secure_storage -> path_provider_android) only self-applies the
-    // kotlin-android plugin when AGP major version < 9, and Flutter's
-    // default template for this SDK version scaffolds AGP 9.0.1, which
-    // breaks that package's build.gradle. Revisit once jni catches up.
     id("com.android.application") version "9.3.1" apply false
     id("org.jetbrains.kotlin.android") version "2.4.10" apply false
 }
