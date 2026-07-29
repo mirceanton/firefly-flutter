@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
 import '../../../core/offline/offline_queue.dart';
+import '../../../core/providers/ledger_revision_provider.dart';
 import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
 import '../../../core/widgets/app_segmented_control.dart';
@@ -349,7 +350,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
               transactionUpdate: update.build(),
             );
         ref.invalidate(transactionByIdProvider(widget.editingTransaction!.id));
-        ref.invalidate(transactionsListProvider);
+        ref.read(ledgerRevisionProvider.notifier).bump();
         if (mounted) _closeForm();
       } else {
         final splits = [
@@ -377,7 +378,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
           await ref
               .read(transactionsApiProvider)
               .storeTransaction(transactionStore: store);
-          ref.invalidate(transactionsListProvider);
+          ref.read(ledgerRevisionProvider.notifier).bump();
           if (mounted) _closeForm();
         } on DioException catch (e) {
           if (!isConnectivityError(e)) rethrow;
@@ -449,7 +450,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       await ref
           .read(transactionsApiProvider)
           .deleteTransaction(id: widget.editingTransaction!.id);
-      ref.invalidate(transactionsListProvider);
+      ref.read(ledgerRevisionProvider.notifier).bump();
       if (mounted) context.go('/transactions');
     } on DioException catch (e) {
       setState(() => _error = FireflyException.fromDioException(e).message);

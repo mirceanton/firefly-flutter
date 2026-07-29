@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/account_overview_chart.dart';
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
+import '../../../core/providers/ledger_revision_provider.dart';
 import '../../../core/utils/date_period.dart';
 import '../../accounts/domain/balance_point.dart';
 
@@ -105,6 +106,7 @@ Future<List<ReportEntry>> _categoryEntriesWithUncategorized({
 
 final expenseByCategoryProvider = FutureProvider.autoDispose<List<ReportEntry>>(
   (ref) async {
+    ref.watch(ledgerRevisionProvider);
     final range = ref.watch(reportPeriodProvider).range();
     final api = ref.watch(insightApiProvider);
     try {
@@ -127,6 +129,7 @@ final expenseByCategoryProvider = FutureProvider.autoDispose<List<ReportEntry>>(
 final expenseByTagProvider = FutureProvider.autoDispose<List<ReportEntry>>((
   ref,
 ) async {
+  ref.watch(ledgerRevisionProvider);
   final range = ref.watch(reportPeriodProvider).range();
   try {
     final response = await ref
@@ -147,6 +150,7 @@ final expenseByTagProvider = FutureProvider.autoDispose<List<ReportEntry>>((
 final incomeByCategoryProvider = FutureProvider.autoDispose<List<ReportEntry>>((
   ref,
 ) async {
+  ref.watch(ledgerRevisionProvider);
   final range = ref.watch(reportPeriodProvider).range();
   final api = ref.watch(insightApiProvider);
   try {
@@ -170,6 +174,7 @@ final incomeByCategoryProvider = FutureProvider.autoDispose<List<ReportEntry>>((
 final incomeBySourceProvider = FutureProvider.autoDispose<List<ReportEntry>>((
   ref,
 ) async {
+  ref.watch(ledgerRevisionProvider);
   final range = ref.watch(reportPeriodProvider).range();
   try {
     final response = await ref
@@ -189,6 +194,7 @@ final incomeBySourceProvider = FutureProvider.autoDispose<List<ReportEntry>>((
 /// section's expense+account view.
 final expenseByMerchantProvider = FutureProvider.autoDispose<List<ReportEntry>>(
   (ref) async {
+    ref.watch(ledgerRevisionProvider);
     final range = ref.watch(reportPeriodProvider).range();
     try {
       final response = await ref
@@ -238,6 +244,7 @@ class IncomeExpenseSummary {
 
 final incomeExpenseSummaryProvider =
     FutureProvider.autoDispose<IncomeExpenseSummary>((ref) async {
+      ref.watch(ledgerRevisionProvider);
       final range = ref.watch(reportPeriodProvider).range();
       final api = ref.watch(insightApiProvider);
       try {
@@ -280,6 +287,7 @@ final incomeExpenseSummaryProvider =
 final netWorthTrendProvider = FutureProvider.autoDispose<List<BalancePoint>>((
   ref,
 ) async {
+  ref.watch(ledgerRevisionProvider);
   final client = ref.watch(fireflyApiClientProvider);
   final range = ref.watch(reportPeriodProvider).range();
   try {

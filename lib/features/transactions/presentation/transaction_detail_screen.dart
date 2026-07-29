@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
+import '../../../core/providers/ledger_revision_provider.dart';
 import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
 import '../../../core/utils/money.dart';
@@ -70,7 +71,7 @@ class TransactionDetailScreen extends ConsumerWidget {
       await ref
           .read(transactionsApiProvider)
           .deleteTransaction(id: transactionId);
-      ref.invalidate(transactionsListProvider);
+      ref.read(ledgerRevisionProvider.notifier).bump();
       if (context.mounted) context.go('/transactions');
     } on DioException catch (e) {
       if (context.mounted) {

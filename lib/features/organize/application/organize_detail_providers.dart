@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
+import '../../../core/providers/ledger_revision_provider.dart';
 import '../../../core/utils/date_period.dart';
 import '../domain/spending_bucket.dart';
 
@@ -67,6 +68,7 @@ final tagByNameProvider = FutureProvider.autoDispose.family<TagRead, String>((
 
 final categoryTransactionsProvider = FutureProvider.autoDispose
     .family<List<TransactionRead>, String>((ref, id) async {
+      ref.watch(ledgerRevisionProvider);
       final range = ref.watch(organizeDetailPeriodProvider).range();
       try {
         final response = await ref
@@ -85,6 +87,7 @@ final categoryTransactionsProvider = FutureProvider.autoDispose
 
 final tagTransactionsProvider = FutureProvider.autoDispose
     .family<List<TransactionRead>, String>((ref, tag) async {
+      ref.watch(ledgerRevisionProvider);
       final range = ref.watch(organizeDetailPeriodProvider).range();
       try {
         final response = await ref
@@ -112,6 +115,7 @@ final uncategorizedTransactionsProvider = FutureProvider.autoDispose
       ref,
       transactionType,
     ) async {
+      ref.watch(ledgerRevisionProvider);
       final range = ref.watch(organizeDetailPeriodProvider).range();
       final typeFilter = transactionType == TransactionTypeProperty.deposit
           ? TransactionTypeFilter.deposit

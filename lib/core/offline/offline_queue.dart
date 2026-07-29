@@ -5,9 +5,9 @@ import 'package:firefly_api_client/firefly_api_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../features/transactions/application/transactions_providers.dart';
 import '../network/firefly_api.dart';
 import '../network/firefly_exception.dart';
+import '../providers/ledger_revision_provider.dart';
 import 'offline_queue_entry.dart';
 import 'offline_queue_storage.dart';
 
@@ -82,7 +82,7 @@ class OfflineQueueNotifier extends AsyncNotifier<List<OfflineQueueEntry>> {
       if (await _syncOne(entry)) anySucceeded = true;
     }
     state = AsyncData((await _storage()).readAll());
-    if (anySucceeded) ref.invalidate(transactionsListProvider);
+    if (anySucceeded) ref.read(ledgerRevisionProvider.notifier).bump();
   }
 
   Future<void> retry(String id) async {
@@ -90,7 +90,7 @@ class OfflineQueueNotifier extends AsyncNotifier<List<OfflineQueueEntry>> {
     if (entry.isEmpty) return;
     final ok = await _syncOne(entry.first);
     state = AsyncData((await _storage()).readAll());
-    if (ok) ref.invalidate(transactionsListProvider);
+    if (ok) ref.read(ledgerRevisionProvider.notifier).bump();
   }
 
   Future<void> discard(String id) async {

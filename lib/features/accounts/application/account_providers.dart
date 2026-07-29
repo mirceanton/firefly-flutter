@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/account_overview_chart.dart';
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
+import '../../../core/providers/ledger_revision_provider.dart';
 import '../../../core/utils/date_period.dart';
 import '../domain/balance_point.dart';
 
@@ -25,6 +26,7 @@ class AccountDetailPeriodNotifier extends Notifier<DatePeriod> {
 
 final accountByIdProvider = FutureProvider.autoDispose
     .family<AccountRead, String>((ref, id) async {
+      ref.watch(ledgerRevisionProvider);
       try {
         final response = await ref
             .watch(accountsApiProvider)
@@ -41,6 +43,7 @@ final accountByIdProvider = FutureProvider.autoDispose
 
 final accountTransactionsProvider = FutureProvider.autoDispose
     .family<List<TransactionRead>, String>((ref, id) async {
+      ref.watch(ledgerRevisionProvider);
       final range = ref.watch(accountDetailPeriodProvider).range();
       try {
         final response = await ref
@@ -72,6 +75,7 @@ final accountTransactionsProvider = FutureProvider.autoDispose
 /// fetches all asset accounts and picks out the one matching by name.
 final accountBalanceHistoryProvider = FutureProvider.autoDispose
     .family<List<BalancePoint>, String>((ref, id) async {
+      ref.watch(ledgerRevisionProvider);
       final client = ref.watch(fireflyApiClientProvider);
       final account = await ref.watch(accountByIdProvider(id).future);
       final range = ref.watch(accountDetailPeriodProvider).range();

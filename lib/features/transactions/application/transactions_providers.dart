@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
+import '../../../core/providers/ledger_revision_provider.dart';
 import '../domain/transaction_filter.dart';
 
 const _pageSize = 50;
@@ -75,6 +76,7 @@ final transactionsListProvider =
 class TransactionsListNotifier extends AsyncNotifier<TransactionsPage> {
   @override
   Future<TransactionsPage> build() async {
+    ref.watch(ledgerRevisionProvider);
     final filter = ref.watch(transactionFilterProvider);
     return _fetchPage(filter, page: 1);
   }

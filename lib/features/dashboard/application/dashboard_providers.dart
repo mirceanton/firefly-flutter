@@ -7,6 +7,7 @@ import '../../../core/network/account_overview_chart.dart';
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
 import '../../../core/offline/offline_queue_storage.dart';
+import '../../../core/providers/ledger_revision_provider.dart';
 import '../../../core/storage/dashboard_settings_storage.dart';
 import '../../../core/utils/date_period.dart';
 
@@ -19,6 +20,7 @@ export '../../../core/utils/date_period.dart' show DatePeriod;
 final assetAccountsProvider = FutureProvider.autoDispose<List<AccountRead>>((
   ref,
 ) async {
+  ref.watch(ledgerRevisionProvider);
   final api = ref.watch(accountsApiProvider);
   try {
     final response = await api.listAccount(type: AccountTypeFilter.asset);
@@ -120,6 +122,7 @@ class DashboardSettingsNotifier extends AsyncNotifier<DashboardSettings> {
 /// the dashboard hero's "spend" page.
 final dashboardExpenseTotalProvider =
     FutureProvider.autoDispose<List<CurrencyTotal>>((ref) async {
+      ref.watch(ledgerRevisionProvider);
       final settings = await ref.watch(dashboardSettingsProvider.future);
       final range = settings.period.range();
       try {
@@ -147,6 +150,7 @@ final dashboardExpenseTotalProvider =
 /// dashboard hero's "income" page.
 final dashboardIncomeTotalProvider =
     FutureProvider.autoDispose<List<CurrencyTotal>>((ref) async {
+      ref.watch(ledgerRevisionProvider);
       final settings = await ref.watch(dashboardSettingsProvider.future);
       final range = settings.period.range();
       try {
@@ -202,6 +206,7 @@ final savingsAccountsProvider = FutureProvider.autoDispose<List<AccountRead>>((
 /// transactions.
 final dashboardSavingsAccountsDeltaProvider =
     FutureProvider.autoDispose<List<CurrencyTotal>>((ref) async {
+      ref.watch(ledgerRevisionProvider);
       final accounts = await ref.watch(savingsAccountsProvider.future);
       if (accounts.isEmpty) return const [];
       final settings = await ref.watch(dashboardSettingsProvider.future);
@@ -235,6 +240,7 @@ final dashboardSavingsAccountsDeltaProvider =
 /// when there are no matching savings accounts.
 final dashboardSavingsTotalProvider =
     FutureProvider.autoDispose<List<CurrencyTotal>>((ref) async {
+      ref.watch(ledgerRevisionProvider);
       final settings = await ref.watch(dashboardSettingsProvider.future);
       if (settings.savingsSourceType == SavingsSourceType.accounts) {
         return ref.watch(dashboardSavingsAccountsDeltaProvider.future);
@@ -272,6 +278,7 @@ final dashboardSavingsTotalProvider =
 /// activity" section.
 final recentTransactionsProvider =
     FutureProvider.autoDispose<List<TransactionRead>>((ref) async {
+      ref.watch(ledgerRevisionProvider);
       try {
         final response = await ref
             .watch(transactionsApiProvider)
