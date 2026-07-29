@@ -295,6 +295,17 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
     );
   }
 
+  /// Firefly's API requires a non-empty description per split, but the
+  /// field is optional in this form — an empty one falls back to the
+  /// payee/payer/destination name, the same text list tiles show as the
+  /// title when there's no description.
+  String _effectiveDescription(_SplitRow row) {
+    final text = row.descriptionController.text.trim();
+    if (text.isNotEmpty) return text;
+    final counterName = _counterAccountController.text.trim();
+    return counterName.isNotEmpty ? counterName : 'Transaction';
+  }
+
   Future<void> _submit() async {
     setState(() => _error = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -330,7 +341,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
               // picked in local time via showDatePicker.
               ..date = _date.toUtc()
               ..amount = row.amountController.text.trim()
-              ..description = row.descriptionController.text.trim()
+              ..description = _effectiveDescription(row)
               ..categoryName = row.categoryController.text.trim()
               ..sourceId = accounts.sourceId
               ..sourceName = accounts.sourceName
@@ -359,7 +370,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
               ..type = _type
               ..date = _date.toUtc()
               ..amount = row.amountController.text.trim()
-              ..description = row.descriptionController.text.trim()
+              ..description = _effectiveDescription(row)
               ..categoryName = row.categoryController.text.trim()
               ..sourceId = accounts.sourceId
               ..sourceName = accounts.sourceName
@@ -410,7 +421,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
     final first = _splits.first;
     final description = _isSplit
         ? _groupTitleController.text.trim()
-        : first.descriptionController.text.trim();
+        : _effectiveDescription(first);
     return '$description · ${_totalAmount.toStringAsFixed(2)}';
   }
 
@@ -613,11 +624,8 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
                     AppTextField(
                       label: 'Description',
                       controller: _splits[0].descriptionController,
+                      hintText: 'Optional',
                       prefixIcon: const Icon(Icons.short_text),
-                      validator: (value) =>
-                          (value == null || value.trim().isEmpty)
-                          ? 'Required'
-                          : null,
                     ),
                     if (_type != TransactionTypeProperty.transfer) ...[
                       const SizedBox(height: AppSpacing.lg),
@@ -996,9 +1004,8 @@ class _SplitRowFields extends StatelessWidget {
         AppTextField(
           label: 'Description',
           controller: row.descriptionController,
+          hintText: 'Optional',
           prefixIcon: const Icon(Icons.short_text),
-          validator: (value) =>
-              (value == null || value.trim().isEmpty) ? 'Required' : null,
         ),
         const SizedBox(height: AppSpacing.lg),
         SearchPickerField<AutocompleteCategory>(

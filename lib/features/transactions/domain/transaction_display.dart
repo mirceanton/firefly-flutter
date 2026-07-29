@@ -12,12 +12,27 @@ TransactionSplit primarySplit(TransactionRead transaction) =>
 bool isSplitTransaction(TransactionRead transaction) =>
     transaction.attributes.transactions.length > 1;
 
+/// The name of the "other side" of a split — payee for a withdrawal, payer
+/// for a deposit, or the source/destination flow for a transfer.
+String counterpartyName(TransactionSplit split) {
+  if (split.type == TransactionTypeProperty.transfer) {
+    return '${split.sourceName ?? '?'} → ${split.destinationName ?? '?'}';
+  }
+  if (split.type == TransactionTypeProperty.withdrawal) {
+    return split.destinationName ?? split.categoryName ?? 'Uncategorized';
+  }
+  return split.sourceName ?? split.categoryName ?? 'Uncategorized';
+}
+
 /// A split group's own title if it has one, else the (only, or first)
-/// split's description.
+/// split's description — falling back to its counterparty name when the
+/// description was left blank, since it's an optional field.
 String transactionTitle(TransactionRead transaction) {
   final groupTitle = transaction.attributes.groupTitle;
   if (groupTitle != null && groupTitle.isNotEmpty) return groupTitle;
-  return primarySplit(transaction).description;
+  final split = primarySplit(transaction);
+  final description = split.description.trim();
+  return description.isEmpty ? counterpartyName(split) : description;
 }
 
 /// Firefly reports withdrawal/deposit amounts as unsigned strings; sign is

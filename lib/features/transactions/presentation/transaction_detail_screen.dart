@@ -200,6 +200,8 @@ class _SplitRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final money = Money(signedAmount(split), split.currencyCode ?? '');
+    final description = split.description.trim();
+    final hasDescription = description.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Row(
@@ -209,10 +211,12 @@ class _SplitRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  split.description,
+                  hasDescription
+                      ? description
+                      : (split.categoryName ?? counterpartyName(split)),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
-                if (split.categoryName != null)
+                if (hasDescription && split.categoryName != null)
                   Text(
                     split.categoryName!,
                     style: Theme.of(context).textTheme.bodySmall,

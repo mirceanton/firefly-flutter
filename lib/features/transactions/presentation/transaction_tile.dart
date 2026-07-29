@@ -23,6 +23,17 @@ class TransactionTile extends StatelessWidget {
     final money = Money(amount, split.currencyCode ?? '');
     final color = transactionColor(context, split);
     final tint = _tintFor(colors, split);
+    final counterparty = counterpartyName(split);
+    final title = isSplit ? transactionTitle(transaction) : counterparty;
+    final description = split.description.trim();
+    // A blank description falls back to the counterparty name at submit
+    // time (Firefly's API rejects an empty one) — treat that case the same
+    // as "no description" here rather than showing the title twice.
+    final hasOwnDescription =
+        description.isNotEmpty && description != counterparty;
+    final subtitle = isSplit
+        ? '${transaction.attributes.transactions.length} splits · $counterparty'
+        : (hasOwnDescription ? description : null);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -58,19 +69,18 @@ class TransactionTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        transactionTitle(transaction),
+                        title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodyLarge,
                       ),
-                      Text(
-                        isSplit
-                            ? '${transaction.attributes.transactions.length} splits · ${_subtitle(split)}'
-                            : _subtitle(split),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                     ],
                   ),
                 ),
@@ -100,15 +110,5 @@ class TransactionTile extends StatelessWidget {
       return colors.transferTint;
     }
     return colors.surface2;
-  }
-
-  String _subtitle(TransactionSplit split) {
-    if (split.type == TransactionTypeProperty.transfer) {
-      return '${split.sourceName ?? '?'} → ${split.destinationName ?? '?'}';
-    }
-    if (split.type == TransactionTypeProperty.withdrawal) {
-      return split.destinationName ?? split.categoryName ?? 'Uncategorized';
-    }
-    return split.sourceName ?? split.categoryName ?? 'Uncategorized';
   }
 }
