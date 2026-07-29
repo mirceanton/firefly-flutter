@@ -11,11 +11,17 @@ class AsyncValueView<T> extends StatelessWidget {
     required this.value,
     required this.data,
     this.onRetry,
+    this.loading,
   });
 
   final AsyncValue<T> value;
   final Widget Function(T data) data;
   final VoidCallback? onRetry;
+
+  /// Overrides the default centered spinner for a first load (no previous
+  /// value yet) — e.g. a skeleton shaped like the eventual content, so
+  /// switching to a differently-keyed provider doesn't collapse the layout.
+  final Widget Function()? loading;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +31,7 @@ class AsyncValueView<T> extends StatelessWidget {
     if (value.hasError) {
       return _ErrorView(error: value.error!, onRetry: onRetry);
     }
-    return const Center(child: CircularProgressIndicator());
+    return loading?.call() ?? const Center(child: CircularProgressIndicator());
   }
 }
 

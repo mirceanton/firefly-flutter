@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:firefly_api_client/firefly_api_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/account_overview_chart.dart';
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
 import '../../../core/utils/date_period.dart';
@@ -75,50 +76,15 @@ final accountBalanceHistoryProvider = FutureProvider.autoDispose
       final account = await ref.watch(accountByIdProvider(id).future);
       final range = ref.watch(accountDetailPeriodProvider).range();
       try {
-        final response = await client.dio.get<List<dynamic>>(
-          '/v1/chart/account/overview',
-          queryParameters: {
-            'start': range.start.toDate().toString(),
-            'end': range.end.toDate().toString(),
-            'preselected': 'assets',
-            // Without this Firefly picks a bucket size itself (often ~1M
-            // for anything over a few weeks), which can collapse a short
-            // selected range down to 0-1 points. Forcing daily buckets
-            // keeps the trend meaningful across every period option.
-            'period': '1D',
-          },
-          // Bypassing the generated method (see comment above) also bypasses
-          // the request metadata BearerAuthInterceptor keys off of — without
-          // this, the call goes out unauthenticated and Firefly redirects it
-          // to /login.
-          options: Options(
-            extra: {
-              'secure': [
-                {
-                  'type': 'http',
-                  'scheme': 'bearer',
-                  'name': 'local_bearer_auth',
-                },
-              ],
-            },
-          ),
-        );
-        final datasets = (response.data ?? const [])
-            .cast<Map<String, dynamic>>();
+        final datasets = await fetchAccountOverviewDatasets(client.dio, range);
         final dataset = datasets.firstWhere(
           (d) => d['label'] == account.attributes.name,
           orElse: () => const {},
         );
-        final entries = dataset['entries'];
-        if (entries is! Map) return const [];
-        final points = [
-          for (final entry in entries.entries)
-            BalancePoint(
-              DateTime.parse(entry.key as String),
-              double.tryParse(entry.value.toString()) ?? 0,
-            ),
-        ]..sort((a, b) => a.date.compareTo(b.date));
-        return points;
+        return [
+          for (final entry in parseAccountOverviewEntries(dataset))
+            BalancePoint(entry.key, entry.value),
+        ];
       } on DioException catch (e) {
         throw FireflyException.fromDioException(e);
       }

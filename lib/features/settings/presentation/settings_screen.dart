@@ -106,18 +106,19 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       Text(
-                        'Investments / savings tracking',
+                        'Savings tracking',
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Pick the category or tag you use for money moved '
-                        'into savings or investments — it drives the third '
-                        "page of the dashboard's swipeable hero.",
+                        'How the third page of the dashboard\'s swipeable '
+                        'hero computes "savings": a balance delta across '
+                        'chosen savings accounts, or the total of a '
+                        'category/tag you use for savings transactions.',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      _InvestmentFilterPicker(settings: settings),
+                      _SavingsSourcePicker(settings: settings),
                     ],
                   ),
                 ),
@@ -167,28 +168,26 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-class _InvestmentFilterPicker extends ConsumerStatefulWidget {
-  const _InvestmentFilterPicker({required this.settings});
+class _SavingsSourcePicker extends ConsumerStatefulWidget {
+  const _SavingsSourcePicker({required this.settings});
 
   final DashboardSettings settings;
 
   @override
-  ConsumerState<_InvestmentFilterPicker> createState() =>
-      _InvestmentFilterPickerState();
+  ConsumerState<_SavingsSourcePicker> createState() =>
+      _SavingsSourcePickerState();
 }
 
-class _InvestmentFilterPickerState
-    extends ConsumerState<_InvestmentFilterPicker> {
-  late InvestmentFilterType _type;
+class _SavingsSourcePickerState extends ConsumerState<_SavingsSourcePicker> {
+  late SavingsSourceType _type;
   late final TextEditingController _controller;
 
   @override
   void initState() {
     super.initState();
-    _type =
-        widget.settings.investmentFilterType ?? InvestmentFilterType.category;
+    _type = widget.settings.savingsSourceType;
     _controller = TextEditingController(
-      text: widget.settings.investmentFilterValue ?? '',
+      text: widget.settings.savingsFilterValue ?? '',
     );
   }
 
@@ -198,13 +197,10 @@ class _InvestmentFilterPickerState
     super.dispose();
   }
 
-  void _save(String value) {
+  void _saveValue(String value) {
     ref
         .read(dashboardSettingsProvider.notifier)
-        .setInvestmentFilter(
-          type: value.isEmpty ? null : _type,
-          value: value.isEmpty ? null : value,
-        );
+        .setSavingsFilter(type: _type, value: value.isEmpty ? null : value);
   }
 
   @override
@@ -212,16 +208,21 @@ class _InvestmentFilterPickerState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppSegmentedControl<InvestmentFilterType>(
+        AppSegmentedControl<SavingsSourceType>(
           selected: _type,
           segments: const [
             AppSegment(
-              value: InvestmentFilterType.category,
+              value: SavingsSourceType.accounts,
+              label: 'Accounts',
+              icon: Icons.savings_outlined,
+            ),
+            AppSegment(
+              value: SavingsSourceType.category,
               label: 'Category',
               icon: Icons.folder_outlined,
             ),
             AppSegment(
-              value: InvestmentFilterType.tag,
+              value: SavingsSourceType.tag,
               label: 'Tag',
               icon: Icons.label_outline,
             ),
@@ -231,12 +232,14 @@ class _InvestmentFilterPickerState
               _type = type;
               _controller.clear();
             });
-            _save('');
+            ref
+                .read(dashboardSettingsProvider.notifier)
+                .setSavingsFilter(type: type, value: null);
           },
         ),
         const SizedBox(height: AppSpacing.sm),
-        if (_type == InvestmentFilterType.category)
-          SearchPickerField<AutocompleteCategory>(
+        switch (_type) {
+          SavingsSourceType.category => SearchPickerField<AutocompleteCategory>(
             label: 'Category',
             controller: _controller,
             hintText: 'None selected',
@@ -248,13 +251,12 @@ class _InvestmentFilterPickerState
               return response.data?.toList() ?? [];
             },
             labelOf: (c) => c.name,
-            onSelected: (c) => _save(c.name),
+            onSelected: (c) => _saveValue(c.name),
             onChanged: (value) {
-              if (value.isEmpty) _save('');
+              if (value.isEmpty) _saveValue('');
             },
-          )
-        else
-          SearchPickerField<AutocompleteTag>(
+          ),
+          SavingsSourceType.tag => SearchPickerField<AutocompleteTag>(
             label: 'Tag',
             controller: _controller,
             hintText: 'None selected',
@@ -266,12 +268,71 @@ class _InvestmentFilterPickerState
               return response.data?.toList() ?? [];
             },
             labelOf: (t) => t.tag,
-            onSelected: (t) => _save(t.tag),
+            onSelected: (t) => _saveValue(t.tag),
             onChanged: (value) {
-              if (value.isEmpty) _save('');
+              if (value.isEmpty) _saveValue('');
             },
           ),
+          SavingsSourceType.accounts => _SavingsAccountsPicker(
+            settings: widget.settings,
+          ),
+        },
       ],
+    );
+  }
+}
+
+class _SavingsAccountsPicker extends ConsumerWidget {
+  const _SavingsAccountsPicker({required this.settings});
+
+  final DashboardSettings settings;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final accountsAsync = ref.watch(allSavingsAccountsProvider);
+    return AsyncValueView(
+      value: accountsAsync,
+      onRetry: () => ref.invalidate(allSavingsAccountsProvider),
+      data: (accounts) {
+        if (accounts.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Text(
+              "No accounts have Firefly's Savings role yet — set that on "
+              "an asset account to include it here.",
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          );
+        }
+        final selected = settings.savingsAccountIds;
+        return Column(
+          children: [
+            for (final account in accounts)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(account.attributes.name),
+                value: selected == null || selected.contains(account.id),
+                onChanged: (checked) {
+                  final allIds = accounts.map((a) => a.id).toSet();
+                  final current = selected ?? Set<String>.from(allIds);
+                  final next = Set<String>.from(current);
+                  if (checked ?? false) {
+                    next.add(account.id);
+                  } else {
+                    next.remove(account.id);
+                  }
+                  ref
+                      .read(dashboardSettingsProvider.notifier)
+                      .setSavingsAccountIds(
+                        next.length == allIds.length ? null : next,
+                      );
+                },
+              ),
+          ],
+        );
+      },
     );
   }
 }

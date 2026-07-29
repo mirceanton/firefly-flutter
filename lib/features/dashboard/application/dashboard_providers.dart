@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:firefly_api_client/firefly_api_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/account_overview_chart.dart';
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
 import '../../../core/offline/offline_queue_storage.dart';
@@ -10,7 +11,7 @@ import '../../../core/storage/dashboard_settings_storage.dart';
 import '../../../core/utils/date_period.dart';
 
 export '../../../core/storage/dashboard_settings_storage.dart'
-    show DashboardSettings, InvestmentFilterType;
+    show DashboardSettings, SavingsSourceType;
 export '../../../core/utils/date_period.dart' show DatePeriod;
 
 /// All active asset accounts, sorted the way Firefly returns them (its own
@@ -59,8 +60,8 @@ final netWorthByCurrencyProvider = Provider.autoDispose<List<CurrencyTotal>>((
   ];
 });
 
-/// User-configurable dashboard preferences (period shown, investments
-/// category/tag), persisted to local storage.
+/// User-configurable dashboard preferences (period shown, how "savings" is
+/// computed for the third hero page), persisted to local storage.
 final dashboardSettingsProvider =
     AsyncNotifierProvider<DashboardSettingsNotifier, DashboardSettings>(
       DashboardSettingsNotifier.new,
@@ -80,22 +81,36 @@ class DashboardSettingsNotifier extends AsyncNotifier<DashboardSettings> {
     state = AsyncData(current.copyWith(period: period));
   }
 
-  Future<void> setInvestmentFilter({
-    InvestmentFilterType? type,
+  Future<void> setSavingsFilter({
+    required SavingsSourceType type,
     String? value,
   }) async {
     final current = state.value ?? const DashboardSettings();
     final prefs = await ref.read(sharedPreferencesProvider.future);
     await DashboardSettingsStorage(
       prefs,
-    ).saveInvestmentFilter(type: type, value: value);
+    ).saveSavingsFilter(type: type, value: value);
     state = AsyncData(
       DashboardSettings(
         period: current.period,
-        investmentFilterType: type,
-        investmentFilterValue: (value != null && value.isNotEmpty)
-            ? value
-            : null,
+        savingsSourceType: type,
+        savingsFilterValue: (value != null && value.isNotEmpty) ? value : null,
+        savingsAccountIds: current.savingsAccountIds,
+      ),
+    );
+  }
+
+  /// Null clears the override, going back to "every savings account".
+  Future<void> setSavingsAccountIds(Set<String>? accountIds) async {
+    final current = state.value ?? const DashboardSettings();
+    final prefs = await ref.read(sharedPreferencesProvider.future);
+    await DashboardSettingsStorage(prefs).saveSavingsAccountIds(accountIds);
+    state = AsyncData(
+      DashboardSettings(
+        period: current.period,
+        savingsSourceType: current.savingsSourceType,
+        savingsFilterValue: current.savingsFilterValue,
+        savingsAccountIds: accountIds,
       ),
     );
   }
@@ -155,20 +170,82 @@ final dashboardIncomeTotalProvider =
       }
     });
 
-/// Sum of the selected period's spend matching the configured
-/// investments/savings category or tag — the dashboard hero's third page.
-/// Empty when the filter isn't configured yet or nothing matched.
-final dashboardInvestmentsTotalProvider =
+/// Every `savingAsset`-role account, regardless of the settings filter —
+/// what Settings' account picker offers to choose from.
+final allSavingsAccountsProvider =
+    FutureProvider.autoDispose<List<AccountRead>>((ref) async {
+      final accounts = await ref.watch(assetAccountsProvider.future);
+      return accounts
+          .where(
+            (a) => a.attributes.accountRole == AccountRoleProperty.savingAsset,
+          )
+          .toList();
+    });
+
+/// The `savingAsset`-role accounts to sum for the accounts-based savings
+/// calculation — every savings account by default, or the user's chosen
+/// subset (filtered to whatever still exists) once they've narrowed it in
+/// Settings.
+final savingsAccountsProvider = FutureProvider.autoDispose<List<AccountRead>>((
+  ref,
+) async {
+  final savingsAccounts = await ref.watch(allSavingsAccountsProvider.future);
+  final settings = await ref.watch(dashboardSettingsProvider.future);
+  final selectedIds = settings.savingsAccountIds;
+  if (selectedIds == null) return savingsAccounts;
+  return savingsAccounts.where((a) => selectedIds.contains(a.id)).toList();
+});
+
+/// Sum of (end balance − start balance) over the selected period, across
+/// [savingsAccountsProvider]'s accounts — the balance-delta flavor of
+/// "savings", as opposed to matching a category/tag on individual
+/// transactions.
+final dashboardSavingsAccountsDeltaProvider =
+    FutureProvider.autoDispose<List<CurrencyTotal>>((ref) async {
+      final accounts = await ref.watch(savingsAccountsProvider.future);
+      if (accounts.isEmpty) return const [];
+      final settings = await ref.watch(dashboardSettingsProvider.future);
+      final range = settings.period.range();
+      final client = ref.watch(fireflyApiClientProvider);
+      try {
+        final datasets = await fetchAccountOverviewDatasets(client.dio, range);
+        final byName = {for (final a in accounts) a.attributes.name: a};
+        final totals = <String, double>{};
+        for (final dataset in datasets) {
+          final account = byName[dataset['label']];
+          if (account == null) continue;
+          final points = parseAccountOverviewEntries(dataset);
+          if (points.isEmpty) continue;
+          final delta = points.last.value - points.first.value;
+          final code = account.attributes.currencyCode ?? '';
+          totals[code] = (totals[code] ?? 0) + delta;
+        }
+        return [
+          for (final entry in totals.entries)
+            CurrencyTotal(entry.key, entry.value),
+        ];
+      } on DioException catch (e) {
+        throw FireflyException.fromDioException(e);
+      }
+    });
+
+/// Sum of the selected period's spend matching the configured savings
+/// category/tag, or the accounts-based balance delta — the dashboard hero's
+/// third page. Empty when a category/tag filter isn't configured yet, or
+/// when there are no matching savings accounts.
+final dashboardSavingsTotalProvider =
     FutureProvider.autoDispose<List<CurrencyTotal>>((ref) async {
       final settings = await ref.watch(dashboardSettingsProvider.future);
-      final type = settings.investmentFilterType;
-      final value = settings.investmentFilterValue;
-      if (type == null || value == null || value.isEmpty) return const [];
+      if (settings.savingsSourceType == SavingsSourceType.accounts) {
+        return ref.watch(dashboardSavingsAccountsDeltaProvider.future);
+      }
 
+      final value = settings.savingsFilterValue;
+      if (value == null || value.isEmpty) return const [];
       final range = settings.period.range();
       final api = ref.watch(insightApiProvider);
       try {
-        final response = type == InvestmentFilterType.tag
+        final response = settings.savingsSourceType == SavingsSourceType.tag
             ? await api.insightExpenseTag(
                 start: range.start.toDate(),
                 end: range.end.toDate(),

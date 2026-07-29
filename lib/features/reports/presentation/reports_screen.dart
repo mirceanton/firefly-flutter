@@ -11,7 +11,8 @@ import '../../../core/widgets/period_dropdown.dart';
 import '../../../core/widgets/section_kicker.dart';
 import '../../dashboard/application/dashboard_providers.dart';
 import '../application/reports_providers.dart';
-import 'sankey_chart.dart';
+import 'breakdown_pie_chart.dart';
+import 'breakdown_skeleton.dart';
 
 class ReportsScreen extends ConsumerWidget {
   const ReportsScreen({super.key});
@@ -25,6 +26,8 @@ class ReportsScreen extends ConsumerWidget {
           onRefresh: () async {
             ref.invalidate(expenseByCategoryProvider);
             ref.invalidate(expenseByTagProvider);
+            ref.invalidate(expenseByMerchantProvider);
+            ref.invalidate(incomeByCategoryProvider);
             ref.invalidate(incomeExpenseSummaryProvider);
             ref.invalidate(incomeBySourceProvider);
             ref.invalidate(netWorthTrendProvider);
@@ -44,21 +47,9 @@ class ReportsScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xl),
               const _BalanceTrendCard(),
               const SizedBox(height: AppSpacing.xl),
-              const _IncomeExpenseRow(),
-              const SizedBox(height: AppSpacing.xxl),
-              Text(
-                'INCOME → SPENDING',
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              const _SankeySection(),
-              const SizedBox(height: AppSpacing.xxl),
-              Text(
-                'BY CATEGORY',
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              const _CategoryBreakdown(),
+              const _IncomeExpenseFocusRow(),
+              const SizedBox(height: AppSpacing.xl),
+              const _BreakdownSection(),
               const SizedBox(height: AppSpacing.xxl),
               Text('BY TAG', style: Theme.of(context).textTheme.labelLarge),
               const SizedBox(height: AppSpacing.sm),
@@ -173,147 +164,280 @@ class _BalanceTrendCard extends ConsumerWidget {
   }
 }
 
-class _IncomeExpenseRow extends ConsumerWidget {
-  const _IncomeExpenseRow();
+class _IncomeExpenseFocusRow extends ConsumerWidget {
+  const _IncomeExpenseFocusRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final summaryAsync = ref.watch(incomeExpenseSummaryProvider);
     final colors = context.colors;
-    return AsyncValueView(
-      value: summaryAsync,
-      onRetry: () => ref.invalidate(incomeExpenseSummaryProvider),
-      data: (summary) {
-        String money(double amount) =>
-            Money(amount, summary.currencyCode).format();
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _SummaryStat(
-              label: 'Income',
-              value: money(summary.income),
-              color: colors.income,
-            ),
-            _SummaryStat(
-              label: 'Expense',
-              value: money(summary.expense),
-              color: colors.expense,
-            ),
-            _SummaryStat(
-              label: 'Net',
-              value: money(summary.net),
-              color: summary.net >= 0 ? colors.income : colors.expense,
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _SummaryStat extends StatelessWidget {
-  const _SummaryStat({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
+    final focus = ref.watch(reportsFocusProvider);
+    return Row(
       children: [
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          value,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: color,
-            fontFeatures: const [FontFeature.tabularFigures()],
+        Expanded(
+          child: AsyncValueView(
+            value: summaryAsync,
+            onRetry: () => ref.invalidate(incomeExpenseSummaryProvider),
+            data: (summary) {
+              String money(double amount) =>
+                  Money(amount, summary.currencyCode).format();
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _FocusStat(
+                    label: 'Income',
+                    value: money(summary.income),
+                    color: colors.income,
+                    selected: focus == ReportsFocus.income,
+                    onTap: () => ref
+                        .read(reportsFocusProvider.notifier)
+                        .set(ReportsFocus.income),
+                  ),
+                  _FocusStat(
+                    label: 'Expense',
+                    value: money(summary.expense),
+                    color: colors.expense,
+                    selected: focus == ReportsFocus.expense,
+                    onTap: () => ref
+                        .read(reportsFocusProvider.notifier)
+                        .set(ReportsFocus.expense),
+                  ),
+                ],
+              );
+            },
           ),
         ),
+        const _ModeToggle(),
       ],
     );
   }
 }
 
-class _SankeySection extends ConsumerWidget {
-  const _SankeySection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final incomeAsync = ref.watch(incomeBySourceProvider);
-    final expenseAsync = ref.watch(expenseByCategoryProvider);
-    final summaryAsync = ref.watch(incomeExpenseSummaryProvider);
-
-    if (!incomeAsync.hasValue ||
-        !expenseAsync.hasValue ||
-        !summaryAsync.hasValue) {
-      if (incomeAsync.hasError ||
-          expenseAsync.hasError ||
-          summaryAsync.hasError) {
-        return const SizedBox.shrink();
-      }
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 24),
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    final incomeSources = incomeAsync.requireValue;
-    final expenseCategories = expenseAsync.requireValue;
-    final savings = summaryAsync.requireValue.net
-        .clamp(0, double.infinity)
-        .toDouble();
-    final currencyCode = expenseCategories.isNotEmpty
-        ? expenseCategories.first.currencyCode
-        : (incomeSources.isNotEmpty ? incomeSources.first.currencyCode : '');
-
-    return SankeyChart(
-      incomeSources: incomeSources,
-      expenseCategories: expenseCategories,
-      savings: savings,
-      currencyCode: currencyCode,
-    );
-  }
-}
-
-class _CategoryBreakdown extends ConsumerWidget {
-  const _CategoryBreakdown();
+/// A compact vertical icon toggle for [reportsGroupModeProvider] — swapped
+/// out for the old full-width segmented control, which was too visually
+/// heavy sitting under the income/expense row. Icons only (a [Tooltip]
+/// carries the label on hover/long-press) to keep it small enough to sit
+/// beside the stats instead of on its own row.
+class _ModeToggle extends ConsumerWidget {
+  const _ModeToggle();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
-    final entriesAsync = ref.watch(expenseByCategoryProvider);
-    return AsyncValueView(
-      value: entriesAsync,
-      onRetry: () => ref.invalidate(expenseByCategoryProvider),
-      data: (entries) {
-        if (entries.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: Text('No spending in this range.')),
-          );
-        }
-        final total = entries.fold<double>(0, (sum, e) => sum + e.amount);
-        return Column(
+    final mode = ref.watch(reportsGroupModeProvider);
+    final isIncome = ref.watch(reportsFocusProvider) == ReportsFocus.income;
+
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        border: Border.all(color: colors.divider),
+        borderRadius: AppRadius.mediumBorder,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _ModeToggleButton(
+            icon: Icons.folder_outlined,
+            tooltip: 'Category',
+            selected: mode == ReportsGroupMode.category,
+            onTap: () => ref
+                .read(reportsGroupModeProvider.notifier)
+                .set(ReportsGroupMode.category),
+          ),
+          _ModeToggleButton(
+            icon: isIncome
+                ? Icons.account_balance_outlined
+                : Icons.storefront_outlined,
+            tooltip: isIncome ? 'Source' : 'Merchant',
+            selected: mode == ReportsGroupMode.account,
+            onTap: () => ref
+                .read(reportsGroupModeProvider.notifier)
+                .set(ReportsGroupMode.account),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModeToggleButton extends StatelessWidget {
+  const _ModeToggleButton({
+    required this.icon,
+    required this.tooltip,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.smallBorder,
+        child: Tooltip(
+          message: tooltip,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            width: 32,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? colors.accent : Colors.transparent,
+              borderRadius: AppRadius.smallBorder,
+            ),
+            child: Icon(
+              icon,
+              size: 16,
+              color: selected
+                  ? Theme.of(context).colorScheme.onPrimary
+                  : colors.text.withValues(alpha: 0.6),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FocusStat extends StatelessWidget {
+  const _FocusStat({
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final dim = colors.text.withValues(alpha: 0.35);
+    final tint = selected ? color : dim;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadius.mediumBorder,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
+        child: Column(
           children: [
-            for (var i = 0; i < entries.length; i++)
-              _BreakdownRow(
-                color:
-                    colors.categoryPalette[i % colors.categoryPalette.length],
-                entry: entries[i],
-                barFraction: total == 0 ? 0 : entries[i].amount / total,
-                caption: total == 0
-                    ? null
-                    : '${(entries[i].amount / total * 100).toStringAsFixed(1)}% of spending',
+            Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: tint,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
               ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              value,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: tint,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w400,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: 4),
+            Container(
+              height: 2,
+              width: 28,
+              color: selected ? color : Colors.transparent,
+            ),
           ],
-        );
-      },
+        ),
+      ),
+    );
+  }
+}
+
+/// The pie chart + category/account toggle + breakdown list beneath the
+/// income/expense focus row — swaps data source based on [reportsFocusProvider]
+/// and [reportsGroupModeProvider].
+class _BreakdownSection extends ConsumerWidget {
+  const _BreakdownSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.colors;
+    final focus = ref.watch(reportsFocusProvider);
+    final mode = ref.watch(reportsGroupModeProvider);
+    final isIncome = focus == ReportsFocus.income;
+
+    final provider = switch ((focus, mode)) {
+      (ReportsFocus.income, ReportsGroupMode.category) =>
+        incomeByCategoryProvider,
+      (ReportsFocus.income, ReportsGroupMode.account) => incomeBySourceProvider,
+      (ReportsFocus.expense, ReportsGroupMode.category) =>
+        expenseByCategoryProvider,
+      (ReportsFocus.expense, ReportsGroupMode.account) =>
+        expenseByMerchantProvider,
+    };
+    final entriesAsync = ref.watch(provider);
+    final noun = isIncome ? 'income' : 'spending';
+    final byWhat = mode == ReportsGroupMode.category
+        ? 'CATEGORY'
+        : (isIncome ? 'SOURCE' : 'MERCHANT');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '${isIncome ? 'INCOME' : 'SPENDING'} BY $byWhat',
+          style: Theme.of(context).textTheme.labelLarge,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        AsyncValueView(
+          value: entriesAsync,
+          onRetry: () => ref.invalidate(provider),
+          loading: () => const BreakdownSkeleton(),
+          data: (entries) {
+            if (entries.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: Text('No $noun in this range.')),
+              );
+            }
+            final total = entries.fold<double>(0, (sum, e) => sum + e.amount);
+            final currencyCode = entries.first.currencyCode;
+            Color colorAt(int i) =>
+                colors.categoryPalette[i % colors.categoryPalette.length];
+            return Column(
+              children: [
+                BreakdownPieChart(
+                  entries: entries,
+                  colorAt: colorAt,
+                  currencyCode: currencyCode,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                for (var i = 0; i < entries.length; i++)
+                  _BreakdownRow(
+                    color: colorAt(i),
+                    entry: entries[i],
+                    barFraction: total == 0 ? 0 : entries[i].amount / total,
+                    caption: total == 0
+                        ? null
+                        : '${(entries[i].amount / total * 100).toStringAsFixed(1)}% of $noun',
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }

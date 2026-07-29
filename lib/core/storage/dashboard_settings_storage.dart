@@ -2,28 +2,40 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/date_period.dart';
 
-/// Which kind of name [DashboardSettings.investmentFilterValue] refers to.
-enum InvestmentFilterType { category, tag }
+/// Which kind of name [DashboardSettings.savingsFilterValue] refers to, or
+/// [accounts] to instead sum a balance delta across [DashboardSettings.
+/// savingsAccountIds] (or every `savingAsset`-role account, when that's
+/// null).
+enum SavingsSourceType { category, tag, accounts }
 
 /// User-configurable dashboard preferences: which time window the hero
-/// figures (spend / income / investments) use, and which category or tag
-/// identifies "investments/savings" transactions for the third hero page.
+/// figures (spend / income / savings) use, and how "savings" is computed
+/// for the third hero page — a category/tag of matching transactions, or a
+/// balance delta across chosen savings accounts.
 class DashboardSettings {
   const DashboardSettings({
     this.period = DatePeriod.monthToDate,
-    this.investmentFilterType,
-    this.investmentFilterValue,
+    this.savingsSourceType = SavingsSourceType.accounts,
+    this.savingsFilterValue,
+    this.savingsAccountIds,
   });
 
   final DatePeriod period;
-  final InvestmentFilterType? investmentFilterType;
-  final String? investmentFilterValue;
+  final SavingsSourceType savingsSourceType;
+  final String? savingsFilterValue;
+
+  /// Account ids to include when [savingsSourceType] is [SavingsSourceType.
+  /// accounts]. Null means "every `savingAsset`-role account" — the default,
+  /// and it stays dynamic (picks up accounts created later) until the user
+  /// deliberately narrows the selection in Settings.
+  final Set<String>? savingsAccountIds;
 
   DashboardSettings copyWith({DatePeriod? period}) {
     return DashboardSettings(
       period: period ?? this.period,
-      investmentFilterType: investmentFilterType,
-      investmentFilterValue: investmentFilterValue,
+      savingsSourceType: savingsSourceType,
+      savingsFilterValue: savingsFilterValue,
+      savingsAccountIds: savingsAccountIds,
     );
   }
 }
@@ -34,8 +46,12 @@ class DashboardSettingsStorage {
   final SharedPreferences _prefs;
 
   static const _periodKey = 'dashboard_period';
-  static const _investmentTypeKey = 'dashboard_investment_filter_type';
-  static const _investmentValueKey = 'dashboard_investment_filter_value';
+  // Keeping the on-disk key names from when this only tracked
+  // investments — renaming them would silently drop existing users'
+  // saved preference for no benefit.
+  static const _sourceTypeKey = 'dashboard_investment_filter_type';
+  static const _filterValueKey = 'dashboard_investment_filter_value';
+  static const _accountIdsKey = 'dashboard_savings_account_ids';
 
   DashboardSettings read() {
     final periodName = _prefs.getString(_periodKey);
@@ -44,17 +60,19 @@ class DashboardSettingsStorage {
       if (p.name == periodName) period = p;
     }
 
-    final typeName = _prefs.getString(_investmentTypeKey);
-    InvestmentFilterType? type;
-    for (final t in InvestmentFilterType.values) {
+    final typeName = _prefs.getString(_sourceTypeKey);
+    var type = SavingsSourceType.accounts;
+    for (final t in SavingsSourceType.values) {
       if (t.name == typeName) type = t;
     }
-    final value = _prefs.getString(_investmentValueKey);
+    final value = _prefs.getString(_filterValueKey);
+    final accountIds = _prefs.getStringList(_accountIdsKey);
 
     return DashboardSettings(
       period: period,
-      investmentFilterType: type,
-      investmentFilterValue: (value != null && value.isNotEmpty) ? value : null,
+      savingsSourceType: type,
+      savingsFilterValue: (value != null && value.isNotEmpty) ? value : null,
+      savingsAccountIds: accountIds?.toSet(),
     );
   }
 
@@ -62,16 +80,25 @@ class DashboardSettingsStorage {
     return _prefs.setString(_periodKey, period.name);
   }
 
-  Future<void> saveInvestmentFilter({
-    InvestmentFilterType? type,
+  Future<void> saveSavingsFilter({
+    required SavingsSourceType type,
     String? value,
   }) async {
-    if (type == null || value == null || value.isEmpty) {
-      await _prefs.remove(_investmentTypeKey);
-      await _prefs.remove(_investmentValueKey);
+    await _prefs.setString(_sourceTypeKey, type.name);
+    if (value == null || value.isEmpty) {
+      await _prefs.remove(_filterValueKey);
     } else {
-      await _prefs.setString(_investmentTypeKey, type.name);
-      await _prefs.setString(_investmentValueKey, value);
+      await _prefs.setString(_filterValueKey, value);
+    }
+  }
+
+  /// [accountIds] null clears the override (back to "every savings
+  /// account").
+  Future<void> saveSavingsAccountIds(Set<String>? accountIds) async {
+    if (accountIds == null) {
+      await _prefs.remove(_accountIdsKey);
+    } else {
+      await _prefs.setStringList(_accountIdsKey, accountIds.toList());
     }
   }
 }

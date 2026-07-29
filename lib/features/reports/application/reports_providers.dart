@@ -1,7 +1,9 @@
+import 'package:built_collection/built_collection.dart';
 import 'package:dio/dio.dart';
 import 'package:firefly_api_client/firefly_api_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/account_overview_chart.dart';
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
 import '../../../core/utils/date_period.dart';
@@ -20,6 +22,39 @@ class ReportPeriodNotifier extends Notifier<DatePeriod> {
   void set(DatePeriod period) => state = period;
 }
 
+/// Which half of the ledger the breakdown pie chart/list below the net
+/// worth trend currently focuses on — tapped from the income/expense row.
+enum ReportsFocus { income, expense }
+
+final reportsFocusProvider =
+    NotifierProvider<ReportsFocusNotifier, ReportsFocus>(
+      ReportsFocusNotifier.new,
+    );
+
+class ReportsFocusNotifier extends Notifier<ReportsFocus> {
+  @override
+  ReportsFocus build() => ReportsFocus.expense;
+
+  void set(ReportsFocus focus) => state = focus;
+}
+
+/// Whether the breakdown groups by category, or by the account on the
+/// other side of the transaction (the revenue account income came from, or
+/// the merchant/expense account spending went to).
+enum ReportsGroupMode { category, account }
+
+final reportsGroupModeProvider =
+    NotifierProvider<ReportsGroupModeNotifier, ReportsGroupMode>(
+      ReportsGroupModeNotifier.new,
+    );
+
+class ReportsGroupModeNotifier extends Notifier<ReportsGroupMode> {
+  @override
+  ReportsGroupMode build() => ReportsGroupMode.category;
+
+  void set(ReportsGroupMode mode) => state = mode;
+}
+
 class ReportEntry {
   const ReportEntry({
     required this.label,
@@ -32,17 +67,52 @@ class ReportEntry {
   final String currencyCode;
 }
 
+/// Firefly's `.../category` insight endpoints only report categories that
+/// actually have a matching transaction — spending/income with no category
+/// at all is silently missing, rather than showing up as a zero or a
+/// dedicated group. This fetches both in parallel and folds the no-category
+/// total in as an "Uncategorized" entry (re-sorted into place), so the
+/// breakdown always accounts for the full total.
+Future<List<ReportEntry>> _categoryEntriesWithUncategorized({
+  required Future<Response<BuiltList<InsightGroupEntry>>> grouped,
+  required Future<Response<BuiltList<InsightTotalEntry>>> uncategorized,
+}) async {
+  final (groupedResponse, uncategorizedResponse) = await (
+    grouped,
+    uncategorized,
+  ).wait;
+  final entries = _toEntries(groupedResponse.data?.toList() ?? []);
+  final noCategory = uncategorizedResponse.data?.toList() ?? const [];
+  for (final entry in noCategory) {
+    final amount = (entry.differenceFloat ?? 0).abs();
+    if (amount == 0) continue;
+    entries.add(
+      ReportEntry(
+        label: 'Uncategorized',
+        amount: amount,
+        currencyCode: entry.currencyCode ?? '',
+      ),
+    );
+  }
+  entries.sort((a, b) => b.amount.compareTo(a.amount));
+  return entries;
+}
+
 final expenseByCategoryProvider = FutureProvider.autoDispose<List<ReportEntry>>(
   (ref) async {
     final range = ref.watch(reportPeriodProvider).range();
+    final api = ref.watch(insightApiProvider);
     try {
-      final response = await ref
-          .watch(insightApiProvider)
-          .insightExpenseCategory(
-            start: range.start.toDate(),
-            end: range.end.toDate(),
-          );
-      return _toEntries(response.data?.toList() ?? []);
+      return await _categoryEntriesWithUncategorized(
+        grouped: api.insightExpenseCategory(
+          start: range.start.toDate(),
+          end: range.end.toDate(),
+        ),
+        uncategorized: api.insightExpenseNoCategory(
+          start: range.start.toDate(),
+          end: range.end.toDate(),
+        ),
+      );
     } on DioException catch (e) {
       throw FireflyException.fromDioException(e);
     }
@@ -66,8 +136,32 @@ final expenseByTagProvider = FutureProvider.autoDispose<List<ReportEntry>>((
   }
 });
 
-/// Income grouped by revenue (source) account — the Sankey diagram's left
-/// column.
+/// Income grouped by category — the breakdown section's income+category
+/// view. See [_categoryEntriesWithUncategorized] for why the no-category
+/// total is fetched and folded in separately.
+final incomeByCategoryProvider = FutureProvider.autoDispose<List<ReportEntry>>((
+  ref,
+) async {
+  final range = ref.watch(reportPeriodProvider).range();
+  final api = ref.watch(insightApiProvider);
+  try {
+    return await _categoryEntriesWithUncategorized(
+      grouped: api.insightIncomeCategory(
+        start: range.start.toDate(),
+        end: range.end.toDate(),
+      ),
+      uncategorized: api.insightIncomeNoCategory(
+        start: range.start.toDate(),
+        end: range.end.toDate(),
+      ),
+    );
+  } on DioException catch (e) {
+    throw FireflyException.fromDioException(e);
+  }
+});
+
+/// Income grouped by revenue (source) account — the breakdown section's
+/// income+account view.
 final incomeBySourceProvider = FutureProvider.autoDispose<List<ReportEntry>>((
   ref,
 ) async {
@@ -84,6 +178,26 @@ final incomeBySourceProvider = FutureProvider.autoDispose<List<ReportEntry>>((
     throw FireflyException.fromDioException(e);
   }
 });
+
+/// Expense grouped by the "expense account" on the other side of the
+/// withdrawal — Firefly's term for the merchant/payee — the breakdown
+/// section's expense+account view.
+final expenseByMerchantProvider = FutureProvider.autoDispose<List<ReportEntry>>(
+  (ref) async {
+    final range = ref.watch(reportPeriodProvider).range();
+    try {
+      final response = await ref
+          .watch(insightApiProvider)
+          .insightExpenseExpense(
+            start: range.start.toDate(),
+            end: range.end.toDate(),
+          );
+      return _toEntries(response.data?.toList() ?? []);
+    } on DioException catch (e) {
+      throw FireflyException.fromDioException(e);
+    }
+  },
+);
 
 List<ReportEntry> _toEntries(List<InsightGroupEntry> raw) {
   final entries =
@@ -164,40 +278,15 @@ final netWorthTrendProvider = FutureProvider.autoDispose<List<BalancePoint>>((
   final client = ref.watch(fireflyApiClientProvider);
   final range = ref.watch(reportPeriodProvider).range();
   try {
-    final response = await client.dio.get<List<dynamic>>(
-      '/v1/chart/account/overview',
-      queryParameters: {
-        'start': range.start.toDate().toString(),
-        'end': range.end.toDate().toString(),
-        'preselected': 'assets',
-        // Without this Firefly picks a bucket size itself (often ~1M for
-        // anything over a few weeks), which can collapse a short selected
-        // range down to 0-1 points. Forcing daily buckets keeps the trend
-        // meaningful across every period option, short or long.
-        'period': '1D',
-      },
-      options: Options(
-        extra: {
-          'secure': [
-            {'type': 'http', 'scheme': 'bearer', 'name': 'local_bearer_auth'},
-          ],
-        },
-      ),
-    );
-    final datasets = (response.data ?? const []).cast<Map<String, dynamic>>();
-    final totals = <String, double>{};
+    final datasets = await fetchAccountOverviewDatasets(client.dio, range);
+    final totals = <DateTime, double>{};
     for (final dataset in datasets) {
-      final entries = dataset['entries'];
-      if (entries is! Map) continue;
-      for (final entry in entries.entries) {
-        final key = entry.key as String;
-        final value = double.tryParse(entry.value.toString()) ?? 0;
-        totals[key] = (totals[key] ?? 0) + value;
+      for (final entry in parseAccountOverviewEntries(dataset)) {
+        totals[entry.key] = (totals[entry.key] ?? 0) + entry.value;
       }
     }
     final points = [
-      for (final entry in totals.entries)
-        BalancePoint(DateTime.parse(entry.key), entry.value),
+      for (final entry in totals.entries) BalancePoint(entry.key, entry.value),
     ]..sort((a, b) => a.date.compareTo(b.date));
     return points;
   } on DioException catch (e) {

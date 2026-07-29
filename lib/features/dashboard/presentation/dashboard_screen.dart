@@ -37,7 +37,7 @@ class DashboardScreen extends ConsumerWidget {
           ref.refresh(assetAccountsProvider.future),
           ref.refresh(dashboardExpenseTotalProvider.future),
           ref.refresh(dashboardIncomeTotalProvider.future),
-          ref.refresh(dashboardInvestmentsTotalProvider.future),
+          ref.refresh(dashboardSavingsTotalProvider.future),
           ref.refresh(recentTransactionsProvider.future),
         ]),
         child: AsyncValueView(
@@ -175,14 +175,19 @@ class _HeroPageView extends ConsumerWidget {
           totalsAsync: ref.watch(dashboardIncomeTotalProvider),
         );
       case _HeroPage.investments:
-        final filterValue = settingsAsync.value?.investmentFilterValue;
-        if (filterValue == null || filterValue.isEmpty) {
-          return const _InvestmentsNotConfiguredPage();
+        final settings = settingsAsync.value;
+        final needsFilterValue =
+            settings != null &&
+            settings.savingsSourceType != SavingsSourceType.accounts &&
+            (settings.savingsFilterValue == null ||
+                settings.savingsFilterValue!.isEmpty);
+        if (needsFilterValue) {
+          return const _SavingsNotConfiguredPage();
         }
         return _AmountPage(
           kicker: 'SAVINGS',
           color: colors.transfer,
-          totalsAsync: ref.watch(dashboardInvestmentsTotalProvider),
+          totalsAsync: ref.watch(dashboardSavingsTotalProvider),
         );
     }
   }
@@ -251,8 +256,8 @@ class _AmountPage extends StatelessWidget {
   }
 }
 
-class _InvestmentsNotConfiguredPage extends StatelessWidget {
-  const _InvestmentsNotConfiguredPage();
+class _SavingsNotConfiguredPage extends StatelessWidget {
+  const _SavingsNotConfiguredPage();
 
   @override
   Widget build(BuildContext context) {
