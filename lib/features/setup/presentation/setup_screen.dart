@@ -82,31 +82,30 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: colors.transferTint,
-                      borderRadius: AppRadius.mediumBorder,
-                    ),
-                    child: Icon(
-                      Icons.account_balance_wallet_outlined,
-                      color: colors.transfer,
-                      size: 26,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  Text(
-                    'Connect to Firefly III',
-                    style: Theme.of(context).textTheme.headlineLarge,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Enter your instance URL and a Personal Access Token '
-                    '(Profile → OAuth → Personal Access Tokens).',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colors.text.withValues(alpha: 0.65),
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Image.asset(
+                        'assets/icon/app_logo.png',
+                        width: 72,
+                        height: 72,
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      Text(
+                        'Connect to Firefly III',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.headlineLarge,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        'Enter your instance URL and a Personal Access Token '
+                        '(Profile → OAuth → Personal Access Tokens).',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: colors.text.withValues(alpha: 0.65),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: AppSpacing.xxl),
                   AppTextField(
