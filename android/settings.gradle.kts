@@ -24,7 +24,7 @@ plugins {
     // kotlin-android plugin when AGP major version < 9, and Flutter's
     // default template for this SDK version scaffolds AGP 9.0.1, which
     // breaks that package's build.gradle. Revisit once jni catches up.
-    id("com.android.application") version "8.13.2" apply false
+    id("com.android.application") version "9.3.1" apply false
     id("org.jetbrains.kotlin.android") version "2.4.10" apply false
 }
 
