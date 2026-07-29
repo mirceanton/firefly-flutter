@@ -143,6 +143,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           identifier: state.pathParameters['tag']!,
         ),
       ),
+      GoRoute(
+        path: '/organize/uncategorized/:direction',
+        builder: (context, state) => OrganizeItemDetailScreen(
+          type: OrganizeItemType.uncategorized,
+          identifier: state.pathParameters['direction']!,
+        ),
+      ),
     ],
   );
 });

@@ -67,6 +67,11 @@ class ReportEntry {
   final String currencyCode;
 }
 
+/// Marks a [ReportEntry] as the synthetic "no category" bucket rather than
+/// a real category — callers (e.g. double-tap navigation) key off this
+/// instead of a hardcoded string.
+const uncategorizedLabel = 'Uncategorized';
+
 /// Firefly's `.../category` insight endpoints only report categories that
 /// actually have a matching transaction — spending/income with no category
 /// at all is silently missing, rather than showing up as a zero or a
@@ -88,7 +93,7 @@ Future<List<ReportEntry>> _categoryEntriesWithUncategorized({
     if (amount == 0) continue;
     entries.add(
       ReportEntry(
-        label: 'Uncategorized',
+        label: uncategorizedLabel,
         amount: amount,
         currencyCode: entry.currencyCode ?? '',
       ),
@@ -206,7 +211,7 @@ List<ReportEntry> _toEntries(List<InsightGroupEntry> raw) {
           .map(
             (e) => ReportEntry(
               label: (e.name == null || e.name!.isEmpty)
-                  ? 'Uncategorized'
+                  ? uncategorizedLabel
                   : e.name!,
               amount: (e.differenceFloat ?? 0).abs(),
               currencyCode: e.currencyCode ?? '',

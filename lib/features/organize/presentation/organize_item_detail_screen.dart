@@ -21,14 +21,17 @@ import '../domain/spending_bucket.dart';
 import 'item_icon_badge.dart';
 import 'spending_bar_chart.dart';
 
-enum OrganizeItemType { category, tag }
+enum OrganizeItemType { category, tag, uncategorized }
 
 enum _DetailAction { edit, delete }
 
-/// Routes to the category- or tag-specific body — both share the same
-/// layout (period-scoped spending chart + date-grouped transaction list)
-/// via [_OrganizeDetailScaffold], differing only in how they fetch the item
-/// and its transactions, and how a matching split is identified.
+/// Routes to the category-, tag-, or uncategorized-specific body — all
+/// three share the same layout (period-scoped spending chart +
+/// date-grouped transaction list) via [_OrganizeDetailScaffold], differing
+/// only in how they fetch the item and its transactions, and how a
+/// matching split is identified. For [OrganizeItemType.uncategorized],
+/// [identifier] is 'income' or 'expense' (which direction's uncategorized
+/// total was tapped on Reports).
 class OrganizeItemDetailScreen extends StatelessWidget {
   const OrganizeItemDetailScreen({
     super.key,
@@ -46,6 +49,12 @@ class OrganizeItemDetailScreen extends StatelessWidget {
         return _CategoryDetailScreen(categoryId: identifier);
       case OrganizeItemType.tag:
         return _TagDetailScreen(tagName: identifier);
+      case OrganizeItemType.uncategorized:
+        return _UncategorizedDetailScreen(
+          transactionType: identifier == 'income'
+              ? TransactionTypeProperty.deposit
+              : TransactionTypeProperty.withdrawal,
+        );
     }
   }
 }
@@ -197,6 +206,39 @@ class _TagDetailScreen extends ConsumerWidget {
         );
       }
     }
+  }
+}
+
+/// There's no category/tag to edit, delete, or show an icon for here — just
+/// the period-scoped chart + transaction list for whichever splits have no
+/// category at all.
+class _UncategorizedDetailScreen extends ConsumerWidget {
+  const _UncategorizedDetailScreen({required this.transactionType});
+
+  final TransactionTypeProperty transactionType;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final transactionsAsync = ref.watch(
+      uncategorizedTransactionsProvider(transactionType),
+    );
+
+    return _OrganizeDetailScaffold(
+      title: 'Uncategorized',
+      iconType: AttachableType.category,
+      iconModelId: null,
+      iconFallback: Icons.folder_off_outlined,
+      iconTint: Colors.transparent,
+      iconTintBg: Colors.transparent,
+      transactionsAsync: transactionsAsync,
+      matches: (split) =>
+          split.type == transactionType && split.categoryId == null,
+      emptyLabel: 'No uncategorized transactions in this period.',
+      onRefresh: () async =>
+          ref.invalidate(uncategorizedTransactionsProvider(transactionType)),
+      onEdit: null,
+      onDelete: null,
+    );
   }
 }
 

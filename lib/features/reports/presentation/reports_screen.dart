@@ -1,7 +1,13 @@
+import 'package:built_collection/built_collection.dart';
+import 'package:collection/collection.dart';
+import 'package:dio/dio.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:firefly_api_client/firefly_api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../core/network/firefly_api.dart';
 import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
 import '../../../core/utils/date_period.dart';
@@ -9,6 +15,7 @@ import '../../../core/utils/money.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../../../core/widgets/period_dropdown.dart';
 import '../../../core/widgets/section_kicker.dart';
+import '../../categories/application/categories_providers.dart';
 import '../../dashboard/application/dashboard_providers.dart';
 import '../application/reports_providers.dart';
 import 'breakdown_pie_chart.dart';
@@ -432,6 +439,13 @@ class _BreakdownSection extends ConsumerWidget {
                     caption: total == 0
                         ? null
                         : '${(entries[i].amount / total * 100).toStringAsFixed(1)}% of $noun',
+                    onDoubleTap: () => _openBreakdownEntry(
+                      context,
+                      ref,
+                      focus: focus,
+                      mode: mode,
+                      entry: entries[i],
+                    ),
                   ),
               ],
             );
@@ -471,6 +485,7 @@ class _TagBreakdown extends ConsumerWidget {
                 entry: entries[i],
                 barFraction: maxVal == 0 ? 0 : entries[i].amount / maxVal,
                 caption: null,
+                onDoubleTap: () => _openTag(context, entries[i]),
               ),
           ],
         );
@@ -479,77 +494,162 @@ class _TagBreakdown extends ConsumerWidget {
   }
 }
 
+/// Firefly identifies tags by the tag string itself (not a numeric id), so
+/// this needs no lookup — unlike categories/accounts below.
+void _openTag(BuildContext context, ReportEntry entry) {
+  context.push('/organize/tags/${Uri.encodeComponent(entry.label)}');
+}
+
+/// Report entries only carry a display name (Firefly's insight endpoints
+/// don't return ids), so opening a category or account page means resolving
+/// that name back to an id first — except the synthetic "Uncategorized"
+/// row, which has no id to resolve and instead opens a dedicated
+/// transactions-with-no-category view.
+Future<void> _openBreakdownEntry(
+  BuildContext context,
+  WidgetRef ref, {
+  required ReportsFocus focus,
+  required ReportsGroupMode mode,
+  required ReportEntry entry,
+}) async {
+  if (mode == ReportsGroupMode.category && entry.label == uncategorizedLabel) {
+    context.push(
+      '/organize/uncategorized/${focus == ReportsFocus.income ? 'income' : 'expense'}',
+    );
+    return;
+  }
+
+  if (mode == ReportsGroupMode.category) {
+    final categories = await ref.read(categoriesListProvider.future);
+    final match = categories.firstWhereOrNull(
+      (c) => c.attributes.name == entry.label,
+    );
+    if (match == null) {
+      if (context.mounted) _showNoDetailPage(context);
+      return;
+    }
+    if (context.mounted) context.push('/organize/categories/${match.id}');
+    return;
+  }
+
+  // Account mode: income's "source" accounts and expense's "merchant"
+  // accounts are Firefly revenue/expense-type accounts respectively, which
+  // never show up in assetAccountsProvider — resolve the id via autocomplete
+  // instead of a plain listAccount(type: asset).
+  try {
+    final response = await ref
+        .read(autocompleteApiProvider)
+        .getAccountsAC(
+          query: entry.label,
+          types: BuiltList<AccountTypeFilter>([
+            focus == ReportsFocus.income
+                ? AccountTypeFilter.revenue
+                : AccountTypeFilter.expense,
+          ]),
+          limit: 20,
+        );
+    final match = response.data?.toList().firstWhereOrNull(
+      (a) => a.name == entry.label,
+    );
+    if (match == null) {
+      if (context.mounted) _showNoDetailPage(context);
+      return;
+    }
+    if (context.mounted) context.push('/accounts/${match.id}');
+  } on DioException {
+    if (context.mounted) _showNoDetailPage(context);
+  }
+}
+
+void _showNoDetailPage(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text("Couldn't find a page for that entry.")),
+  );
+}
+
 class _BreakdownRow extends StatelessWidget {
   const _BreakdownRow({
     required this.color,
     required this.entry,
     required this.barFraction,
     required this.caption,
+    this.onDoubleTap,
   });
 
   final Color color;
   final ReportEntry entry;
   final double barFraction;
   final String? caption;
+  final VoidCallback? onDoubleTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 6,
-            height: 32,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: AppRadius.smallBorder,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onDoubleTap: onDoubleTap,
+        borderRadius: AppRadius.mediumBorder,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 6,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: AppRadius.smallBorder,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        entry.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodyMedium,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            entry.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                        Text(
+                          Money(entry.amount, entry.currencyCode).format(),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: AppRadius.smallBorder,
+                      child: LinearProgressIndicator(
+                        value: barFraction.clamp(0, 1).toDouble(),
+                        minHeight: 4,
+                        backgroundColor: colors.divider,
+                        valueColor: AlwaysStoppedAnimation(color),
                       ),
                     ),
-                    Text(
-                      Money(entry.amount, entry.currencyCode).format(),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                    if (caption != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        caption!,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                    ),
+                    ],
                   ],
                 ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: AppRadius.smallBorder,
-                  child: LinearProgressIndicator(
-                    value: barFraction.clamp(0, 1).toDouble(),
-                    minHeight: 4,
-                    backgroundColor: colors.divider,
-                    valueColor: AlwaysStoppedAnimation(color),
-                  ),
-                ),
-                if (caption != null) ...[
-                  const SizedBox(height: 4),
-                  Text(caption!, style: Theme.of(context).textTheme.bodySmall),
-                ],
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

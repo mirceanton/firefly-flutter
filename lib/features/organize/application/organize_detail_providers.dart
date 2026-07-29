@@ -100,3 +100,40 @@ final tagTransactionsProvider = FutureProvider.autoDispose
         throw FireflyException.fromDioException(e);
       }
     });
+
+/// There's no dedicated Firefly endpoint for "transactions with no
+/// category" — unlike categoryTransactionsProvider/tagTransactionsProvider
+/// above, this fetches the plain (type-filtered) transaction list for the
+/// period and picks out groups with a matching uncategorized split
+/// client-side, the same way the "Uncategorized" breakdown total itself is
+/// synthesized (see _categoryEntriesWithUncategorized in reports_providers).
+final uncategorizedTransactionsProvider = FutureProvider.autoDispose
+    .family<List<TransactionRead>, TransactionTypeProperty>((
+      ref,
+      transactionType,
+    ) async {
+      final range = ref.watch(organizeDetailPeriodProvider).range();
+      final typeFilter = transactionType == TransactionTypeProperty.deposit
+          ? TransactionTypeFilter.deposit
+          : TransactionTypeFilter.withdrawal;
+      try {
+        final response = await ref
+            .watch(transactionsApiProvider)
+            .listTransaction(
+              start: range.start.toDate(),
+              end: range.end.toDate(),
+              type: typeFilter,
+              limit: 200,
+            );
+        final all = response.data?.data.toList() ?? [];
+        return all
+            .where(
+              (t) => t.attributes.transactions.any(
+                (s) => s.type == transactionType && s.categoryId == null,
+              ),
+            )
+            .toList();
+      } on DioException catch (e) {
+        throw FireflyException.fromDioException(e);
+      }
+    });
