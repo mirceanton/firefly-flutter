@@ -8,6 +8,7 @@ import '../../../core/theme/firefly_colors.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../../../core/widgets/section_kicker.dart';
+import '../../accounts/domain/account_display.dart';
 import '../../transactions/presentation/transaction_form_screen.dart';
 import '../../transactions/presentation/transaction_tile.dart';
 import '../application/dashboard_providers.dart';
@@ -54,7 +55,13 @@ class DashboardScreen extends ConsumerWidget {
               children: [
                 const _SpendHero(),
                 const SizedBox(height: AppSpacing.xxl),
-                const SectionKicker('Accounts'),
+                SectionKicker(
+                  'Accounts',
+                  trailing: TextButton(
+                    onPressed: () => context.push('/accounts'),
+                    child: const Text('View all'),
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.md),
                 if (accounts.isEmpty)
                   const Padding(
@@ -464,7 +471,7 @@ class _SwipeableAccountRowState extends State<_SwipeableAccountRow> {
                             ),
                             if (attrs.accountRole != null)
                               Text(
-                                _roleLabel(attrs.accountRole!),
+                                accountRoleLabel(attrs.accountRole!),
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                           ],
@@ -487,14 +494,5 @@ class _SwipeableAccountRowState extends State<_SwipeableAccountRow> {
         ),
       ),
     );
-  }
-
-  String _roleLabel(AccountRoleProperty role) {
-    if (role == AccountRoleProperty.defaultAsset) return 'Default account';
-    if (role == AccountRoleProperty.savingAsset) return 'Savings';
-    if (role == AccountRoleProperty.sharedAsset) return 'Shared';
-    if (role == AccountRoleProperty.ccAsset) return 'Credit card';
-    if (role == AccountRoleProperty.cashWalletAsset) return 'Cash wallet';
-    return role.name;
   }
 }

@@ -41,6 +41,21 @@ final accountByIdProvider = FutureProvider.autoDispose
       }
     });
 
+/// Every account of the given type — the Accounts browse page's Asset /
+/// Expense / Revenue switch.
+final accountsByTypeProvider = FutureProvider.autoDispose
+    .family<List<AccountRead>, AccountTypeFilter>((ref, type) async {
+      ref.watch(ledgerRevisionProvider);
+      try {
+        final response = await ref
+            .watch(accountsApiProvider)
+            .listAccount(type: type);
+        return response.data?.data.toList() ?? [];
+      } on DioException catch (e) {
+        throw FireflyException.fromDioException(e);
+      }
+    });
+
 final accountTransactionsProvider = FutureProvider.autoDispose
     .family<List<TransactionRead>, String>((ref, id) async {
       ref.watch(ledgerRevisionProvider);

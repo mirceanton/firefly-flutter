@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/accounts/presentation/account_detail_screen.dart';
+import '../../features/accounts/presentation/accounts_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/organize/presentation/organize_item_detail_screen.dart';
 import '../../features/organize/presentation/organize_screen.dart';
@@ -119,6 +120,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/transactions/:id/edit',
         builder: (context, state) =>
             TransactionEditScreen(transactionId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/accounts',
+        builder: (context, state) => const AccountsScreen(),
       ),
       GoRoute(
         path: '/accounts/:id',
