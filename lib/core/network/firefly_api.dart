@@ -51,6 +51,9 @@ final fireflyApiClientProvider = Provider<FireflyApiClient>((ref) {
 final accountsApiProvider = Provider<AccountsApi>(
   (ref) => ref.watch(fireflyApiClientProvider).getAccountsApi(),
 );
+final budgetsApiProvider = Provider<BudgetsApi>(
+  (ref) => ref.watch(fireflyApiClientProvider).getBudgetsApi(),
+);
 final transactionsApiProvider = Provider<TransactionsApi>(
   (ref) => ref.watch(fireflyApiClientProvider).getTransactionsApi(),
 );

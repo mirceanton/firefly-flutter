@@ -6,7 +6,7 @@ import '../theme/firefly_colors.dart';
 import 'accent_fab.dart';
 import 'nav_add_sheet.dart';
 
-/// Wraps the primary tab destinations (dashboard / transactions / organize /
+/// Wraps the primary tab destinations (dashboard / budgets / organize /
 /// reports) in a bottom nav bar with a raised center "Add" action on narrow
 /// (phone) layouts, or a side nav rail on wide (tablet / desktop / web)
 /// layouts, backed by go_router's [StatefulNavigationShell] so each tab
@@ -19,7 +19,7 @@ class AdaptiveScaffold extends StatelessWidget {
 
   static const _destinations = [
     _Destination(icon: Icons.home_outlined, label: 'Dashboard'),
-    _Destination(icon: Icons.receipt_long_outlined, label: 'Transactions'),
+    _Destination(icon: Icons.account_balance_wallet_outlined, label: 'Budgets'),
     _Destination(icon: Icons.folder_outlined, label: 'Classification'),
     _Destination(icon: Icons.pie_chart_outline, label: 'Reports'),
   ];

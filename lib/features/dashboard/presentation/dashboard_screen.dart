@@ -75,7 +75,7 @@ class DashboardScreen extends ConsumerWidget {
                 SectionKicker(
                   'Recent activity',
                   trailing: TextButton(
-                    onPressed: () => context.go('/transactions'),
+                    onPressed: () => context.push('/transactions'),
                     child: const Text('View all'),
                   ),
                 ),

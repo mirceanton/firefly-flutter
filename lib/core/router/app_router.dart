@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/accounts/presentation/account_detail_screen.dart';
 import '../../features/accounts/presentation/accounts_screen.dart';
+import '../../features/budgets/presentation/budget_detail_screen.dart';
+import '../../features/budgets/presentation/budgets_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/lock/presentation/lock_screen.dart';
 import '../../features/organize/presentation/organize_item_detail_screen.dart';
@@ -100,8 +102,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/transactions',
-                builder: (context, state) => const TransactionsScreen(),
+                path: '/budgets',
+                builder: (context, state) => const BudgetsScreen(),
               ),
             ],
           ),
@@ -122,6 +124,15 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+      // Not part of the shell — reachable via Dashboard's Accounts and
+      // Recent Activity "View all" buttons, and no longer worth a bottom
+      // nav slot of its own now that both exist (see Budgets, which took
+      // its place: browsing every account and every transaction is one tap
+      // from Dashboard either way).
+      GoRoute(
+        path: '/transactions',
+        builder: (context, state) => const TransactionsScreen(),
       ),
       GoRoute(
         path: '/transactions/new',
@@ -147,6 +158,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/accounts/:id',
         builder: (context, state) =>
             AccountDetailScreen(accountId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/budgets/:id',
+        builder: (context, state) =>
+            BudgetDetailScreen(budgetId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/settings',

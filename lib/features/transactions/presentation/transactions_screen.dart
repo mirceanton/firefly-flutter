@@ -77,6 +77,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     });
 
     return Scaffold(
+      // No longer a bottom-nav tab — always reached by pushing in from
+      // Dashboard's Recent Activity, so it needs its own way back.
+      appBar: AppBar(title: const Text('Transactions')),
       body: SafeArea(
         child: Column(
           children: [
