@@ -3,6 +3,7 @@ import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:firefly_api_client/firefly_api_client.dart';
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -567,7 +568,7 @@ void _showNoDetailPage(BuildContext context) {
   );
 }
 
-class _BreakdownRow extends StatelessWidget {
+class _BreakdownRow extends StatefulWidget {
   const _BreakdownRow({
     required this.color,
     required this.entry,
@@ -583,12 +584,42 @@ class _BreakdownRow extends StatelessWidget {
   final VoidCallback? onDoubleTap;
 
   @override
+  State<_BreakdownRow> createState() => _BreakdownRowState();
+}
+
+class _BreakdownRowState extends State<_BreakdownRow> {
+  // Manual double-tap detection, timestamp-based instead of Flutter's built-in
+  // onDoubleTap.
+  //
+  // InkWell's gesture arena holds every tap-up for the full double-tap
+  // timeout window before committing to a splash whenever onDoubleTap is
+  // registered (even with onTap left unset), since it can't yet rule out
+  // that a second tap is coming. That makes the ink feedback on an ordinary
+  // single tap feel laggy. Using only onTap here avoids that arena
+  // disambiguation entirely, so the splash shows immediately; we recover
+  // double-tap-to-navigate by comparing this tap's timestamp against the
+  // last one ourselves, using the same window (kDoubleTapTimeout) Flutter's
+  // own recognizer would have used.
+  DateTime? _lastTapTime;
+
+  void _handleTap() {
+    final now = DateTime.now();
+    final lastTap = _lastTapTime;
+    if (lastTap != null && now.difference(lastTap) <= kDoubleTapTimeout) {
+      _lastTapTime = null;
+      widget.onDoubleTap?.call();
+    } else {
+      _lastTapTime = now;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onDoubleTap: onDoubleTap,
+        onTap: widget.onDoubleTap == null ? null : _handleTap,
         borderRadius: AppRadius.mediumBorder,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
@@ -599,7 +630,7 @@ class _BreakdownRow extends StatelessWidget {
                 width: 6,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: color,
+                  color: widget.color,
                   borderRadius: AppRadius.smallBorder,
                 ),
               ),
@@ -612,14 +643,17 @@ class _BreakdownRow extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            entry.label,
+                            widget.entry.label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                         ),
                         Text(
-                          Money(entry.amount, entry.currencyCode).format(),
+                          Money(
+                            widget.entry.amount,
+                            widget.entry.currencyCode,
+                          ).format(),
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
                             fontFeatures: const [FontFeature.tabularFigures()],
@@ -631,16 +665,16 @@ class _BreakdownRow extends StatelessWidget {
                     ClipRRect(
                       borderRadius: AppRadius.smallBorder,
                       child: LinearProgressIndicator(
-                        value: barFraction.clamp(0, 1).toDouble(),
+                        value: widget.barFraction.clamp(0, 1).toDouble(),
                         minHeight: 4,
                         backgroundColor: colors.divider,
-                        valueColor: AlwaysStoppedAnimation(color),
+                        valueColor: AlwaysStoppedAnimation(widget.color),
                       ),
                     ),
-                    if (caption != null) ...[
+                    if (widget.caption != null) ...[
                       const SizedBox(height: 4),
                       Text(
-                        caption!,
+                        widget.caption!,
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
