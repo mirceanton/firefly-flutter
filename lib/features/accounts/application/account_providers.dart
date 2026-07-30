@@ -86,20 +86,24 @@ final accountTransactionsProvider = FutureProvider.autoDispose
 /// Uses `/v1/chart/account/overview` rather than `/v1/chart/balance/balance`
 /// — the latter accepts an `accounts[]` filter but reports earned-vs-spent
 /// per period, not a running balance. The overview endpoint has the balance
-/// series we actually want but can't be filtered to one account, so this
-/// fetches all asset accounts and picks out the one matching by name.
+/// series we actually want, scoped to exactly this account via
+/// [fetchAccountOverviewDataset]'s `accounts[]` query param — unlike
+/// `preselected=assets` (used by [fetchAccountOverviewDatasets], the
+/// all-asset-accounts variant used elsewhere), `accounts[]` works
+/// regardless of the account's type, so this also covers expense and
+/// revenue accounts, not just asset ones.
 final accountBalanceHistoryProvider = FutureProvider.autoDispose
     .family<List<BalancePoint>, String>((ref, id) async {
       ref.watch(ledgerRevisionProvider);
       final client = ref.watch(fireflyApiClientProvider);
-      final account = await ref.watch(accountByIdProvider(id).future);
       final range = ref.watch(accountDetailPeriodProvider).range();
       try {
-        final datasets = await fetchAccountOverviewDatasets(client.dio, range);
-        final dataset = datasets.firstWhere(
-          (d) => d['label'] == account.attributes.name,
-          orElse: () => const {},
+        final dataset = await fetchAccountOverviewDataset(
+          client.dio,
+          range,
+          id,
         );
+        if (dataset == null) return [];
         return [
           for (final entry in parseAccountOverviewEntries(dataset))
             BalancePoint(entry.key, entry.value),
