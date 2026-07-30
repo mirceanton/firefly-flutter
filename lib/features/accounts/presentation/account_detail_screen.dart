@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:firefly_api_client/firefly_api_client.dart';
 import 'package:flutter/material.dart';
@@ -5,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/network/firefly_api.dart';
+import '../../../core/network/firefly_exception.dart';
+import '../../../core/providers/ledger_revision_provider.dart';
 import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
 import '../../../core/utils/money.dart';
@@ -14,6 +18,7 @@ import '../../../core/widgets/period_dropdown.dart';
 import '../../transactions/presentation/date_grouped_transaction_list.dart';
 import '../../transactions/presentation/transaction_form_screen.dart';
 import '../application/account_providers.dart';
+import 'account_form_dialog.dart';
 
 class AccountDetailScreen extends ConsumerWidget {
   const AccountDetailScreen({super.key, required this.accountId});
@@ -24,11 +29,30 @@ class AccountDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final accountAsync = ref.watch(accountByIdProvider(accountId));
     final period = ref.watch(accountDetailPeriodProvider);
+    final account = accountAsync.value;
+    // Editing/deleting is scoped to asset accounts (the only type this app
+    // lets users create) — the role picker in the form only makes sense for
+    // asset accounts, and Firefly mostly auto-manages expense/revenue
+    // accounts from transaction counterparties.
+    final canManage =
+        account?.attributes.type == ShortAccountTypeProperty.asset;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(accountAsync.value?.attributes.name ?? 'Account'),
+        title: Text(account?.attributes.name ?? 'Account'),
         actions: [
+          if (canManage) ...[
+            IconButton(
+              tooltip: 'Edit',
+              onPressed: () => _edit(context, account!),
+              icon: const Icon(Icons.edit_outlined),
+            ),
+            IconButton(
+              tooltip: 'Delete',
+              onPressed: () => _delete(context, ref, account!),
+              icon: const Icon(Icons.delete_outline),
+            ),
+          ],
           Padding(
             padding: const EdgeInsets.only(right: AppSpacing.lg),
             child: PeriodDropdown(
@@ -44,7 +68,7 @@ class AccountDetailScreen extends ConsumerWidget {
           '/transactions/new',
           extra: TransactionFormPreset(
             accountId: accountId,
-            accountName: accountAsync.value?.attributes.name ?? '',
+            accountName: account?.attributes.name ?? '',
             type: TransactionTypeProperty.withdrawal,
             locked: true,
           ),
@@ -83,6 +107,47 @@ class AccountDetailScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _edit(BuildContext context, AccountRead account) {
+    return showAccountFormDialog(context, editing: account);
+  }
+
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    AccountRead account,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete "${account.attributes.name}"?'),
+        content: const Text('This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await ref.read(accountsApiProvider).deleteAccount(id: account.id);
+      ref.read(ledgerRevisionProvider.notifier).bump();
+      if (context.mounted) context.go('/accounts');
+    } on DioException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(FireflyException.fromDioException(e).message)),
+        );
+      }
+    }
   }
 }
 

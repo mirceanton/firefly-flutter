@@ -5,15 +5,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/firefly_api.dart';
 import '../../../core/network/firefly_exception.dart';
+import '../../../core/providers/ledger_revision_provider.dart';
 import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
 import '../../../core/widgets/app_text_field.dart';
-import '../../dashboard/application/dashboard_providers.dart';
 
-Future<void> showAccountFormDialog(BuildContext context) {
+Future<void> showAccountFormDialog(
+  BuildContext context, {
+  AccountRead? editing,
+}) {
   return showDialog<void>(
     context: context,
-    builder: (context) => const _AccountFormDialog(),
+    builder: (context) => _AccountFormDialog(editing: editing),
   );
 }
 
@@ -26,7 +29,9 @@ const _roleLabels = {
 };
 
 class _AccountFormDialog extends ConsumerStatefulWidget {
-  const _AccountFormDialog();
+  const _AccountFormDialog({this.editing});
+
+  final AccountRead? editing;
 
   @override
   ConsumerState<_AccountFormDialog> createState() => _AccountFormDialogState();
@@ -34,11 +39,19 @@ class _AccountFormDialog extends ConsumerStatefulWidget {
 
 class _AccountFormDialogState extends ConsumerState<_AccountFormDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _balanceController = TextEditingController(text: '0');
-  AccountRoleProperty _role = AccountRoleProperty.defaultAsset;
+  late final _nameController = TextEditingController(
+    text: widget.editing?.attributes.name ?? '',
+  );
+  late final _balanceController = TextEditingController(
+    text: widget.editing?.attributes.openingBalance ?? '0',
+  );
+  late AccountRoleProperty _role =
+      widget.editing?.attributes.accountRole ??
+      AccountRoleProperty.defaultAsset;
   bool _submitting = false;
   String? _error;
+
+  bool get _isEditing => widget.editing != null;
 
   @override
   void dispose() {
@@ -54,20 +67,35 @@ class _AccountFormDialogState extends ConsumerState<_AccountFormDialog> {
       _error = null;
     });
     try {
-      final store = AccountStoreBuilder()
-        ..name = _nameController.text.trim()
-        ..type = ShortAccountTypeProperty.asset
-        ..accountRole = _role
-        ..openingBalance = _balanceController.text.trim().isEmpty
-            ? '0'
-            : _balanceController.text.trim()
-        // Firefly requires this whenever opening_balance is present, even
-        // when the balance is "0".
-        ..openingBalanceDate = DateTime.now().toUtc();
-      await ref
-          .read(accountsApiProvider)
-          .storeAccount(accountStore: store.build());
-      ref.invalidate(assetAccountsProvider);
+      final balance = _balanceController.text.trim().isEmpty
+          ? '0'
+          : _balanceController.text.trim();
+      if (_isEditing) {
+        final update = AccountUpdateBuilder()
+          ..name = _nameController.text.trim()
+          ..accountRole = _role
+          ..openingBalance = balance
+          // Firefly requires this whenever opening_balance is present, even
+          // when the balance is "0".
+          ..openingBalanceDate = DateTime.now().toUtc();
+        await ref
+            .read(accountsApiProvider)
+            .updateAccount(
+              id: widget.editing!.id,
+              accountUpdate: update.build(),
+            );
+      } else {
+        final store = AccountStoreBuilder()
+          ..name = _nameController.text.trim()
+          ..type = ShortAccountTypeProperty.asset
+          ..accountRole = _role
+          ..openingBalance = balance
+          ..openingBalanceDate = DateTime.now().toUtc();
+        await ref
+            .read(accountsApiProvider)
+            .storeAccount(accountStore: store.build());
+      }
+      ref.read(ledgerRevisionProvider.notifier).bump();
       if (mounted) Navigator.of(context).pop();
     } on DioException catch (e) {
       setState(() => _error = FireflyException.fromDioException(e).message);
@@ -80,7 +108,7 @@ class _AccountFormDialogState extends ConsumerState<_AccountFormDialog> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return AlertDialog(
-      title: const Text('New account'),
+      title: Text(_isEditing ? 'Edit account' : 'New account'),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360),
         child: Form(
@@ -160,7 +188,7 @@ class _AccountFormDialogState extends ConsumerState<_AccountFormDialog> {
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2.5),
                 )
-              : const Text('Create'),
+              : Text(_isEditing ? 'Save' : 'Create'),
         ),
       ],
     );
