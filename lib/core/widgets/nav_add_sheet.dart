@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/accounts/presentation/account_form_dialog.dart';
+import '../../features/budgets/presentation/budget_form_sheet.dart';
 import '../../features/categories/presentation/category_form_sheet.dart';
 import '../../features/tags/presentation/tag_form_sheet.dart';
 import '../theme/design_tokens.dart';
@@ -58,6 +59,16 @@ Future<void> showNavAddSheet(BuildContext context) {
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   showTagFormSheet(context);
+                },
+              ),
+              _AddSheetRow(
+                icon: Icons.pie_chart_outline,
+                iconColor: colors.accent2,
+                tintColor: colors.accent2.withValues(alpha: 0.12),
+                label: 'New budget',
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  showBudgetFormSheet(context);
                 },
               ),
             ],
