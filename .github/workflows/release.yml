@@ -55,10 +55,25 @@ jobs:
         id: version
         run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
+      # Decodes into the runner's own temp dir (cleaned up with the runner,
+      # never part of the checkout) rather than anywhere under the repo.
+      # Without this, build.gradle.kts's release signingConfig falls back to
+      # the debug key — which CI regenerates randomly every run since
+      # runners are ephemeral, so every past release ended up signed
+      # differently and couldn't be installed as an update over the last one.
+      - name: Decode Android release keystore
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release-keystore.jks"
+
       # arm64-v8a only: every phone made since ~2017 is 64-bit ARM.
       # armeabi-v7a (32-bit ARM) is dead outside ancient hardware, and x86_64
       # only matters for the Android Studio emulator, not real phones.
       - name: Build Android APK (arm64)
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release-keystore.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           flutter build apk --release --target-platform android-arm64 \
             --build-name="${{ steps.version.outputs.version }}" \
