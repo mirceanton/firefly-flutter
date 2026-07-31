@@ -2,10 +2,13 @@ import 'package:firefly_api_client/firefly_api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/auth/app_lock_providers.dart';
 import '../../../core/auth/auth_state.dart';
+import '../../../core/native/notification_capture.dart';
 import '../../../core/network/firefly_api.dart';
+import 'notification_capture_app_picker_screen.dart';
 import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
 import '../../../core/widgets/app_segmented_control.dart';
@@ -127,6 +130,13 @@ class SettingsScreen extends ConsumerWidget {
                 Text('SECURITY', style: Theme.of(context).textTheme.labelLarge),
                 const SizedBox(height: AppSpacing.md),
                 const _AppLockToggle(),
+                const SizedBox(height: AppSpacing.xxl),
+                Text(
+                  'NOTIFICATION CAPTURE (DEV)',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                const _NotificationCaptureSection(),
                 const SizedBox(height: AppSpacing.xxl),
                 OutlinedButton.icon(
                   onPressed: () => _disconnect(context, ref),
@@ -396,6 +406,131 @@ class _AppLockToggle extends ConsumerWidget {
       onChanged: appLockAsync.isLoading
           ? null
           : (enable) => _onChanged(context, ref, enable),
+    );
+  }
+}
+
+class _NotificationCaptureSection extends StatefulWidget {
+  const _NotificationCaptureSection();
+
+  @override
+  State<_NotificationCaptureSection> createState() =>
+      _NotificationCaptureSectionState();
+}
+
+class _NotificationCaptureSectionState
+    extends State<_NotificationCaptureSection> {
+  late Future<int> _countFuture;
+  late Future<Set<String>> _trackedFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _countFuture = countCapturedNotifications();
+    _trackedFuture = getTrackedPackages();
+  }
+
+  void _refresh() {
+    setState(() {
+      _countFuture = countCapturedNotifications();
+      _trackedFuture = getTrackedPackages();
+    });
+  }
+
+  Future<void> _openPicker(BuildContext context) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => const NotificationCaptureAppPickerScreen(),
+      ),
+    );
+    _refresh();
+  }
+
+  Future<void> _export(BuildContext context) async {
+    final file = await notificationCaptureFile();
+    if (!file.existsSync() || await file.length() == 0) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No captured notifications yet.')),
+        );
+      }
+      return;
+    }
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path)],
+        subject: 'Firefly Companion — captured notification samples',
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Captures notifications from apps you pick below as raw samples '
+          'for building an auto-transaction feature. Nothing leaves the '
+          'device until you tap Export.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        OutlinedButton.icon(
+          onPressed: openNotificationAccessSettings,
+          icon: const Icon(Icons.notifications_active_outlined, size: 18),
+          label: const Text('Grant notification access'),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        FutureBuilder<Set<String>>(
+          future: _trackedFuture,
+          builder: (context, snapshot) {
+            final tracked = snapshot.data;
+            return OutlinedButton.icon(
+              onPressed: () => _openPicker(context),
+              icon: const Icon(Icons.apps_outlined, size: 18),
+              label: Text(
+                tracked == null
+                    ? 'Choose apps to track'
+                    : tracked.isEmpty
+                    ? 'Choose apps to track'
+                    : 'Tracking ${tracked.length} app'
+                          '${tracked.length == 1 ? '' : 's'}',
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        FutureBuilder<int>(
+          future: _countFuture,
+          builder: (context, snapshot) {
+            final count = snapshot.data;
+            return Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    count == null
+                        ? 'Checking captured samples…'
+                        : '$count sample${count == 1 ? '' : 's'} captured',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+                IconButton(
+                  onPressed: _refresh,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  tooltip: 'Refresh',
+                ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        FilledButton.icon(
+          onPressed: () => _export(context),
+          icon: const Icon(Icons.ios_share, size: 18),
+          label: const Text('Export'),
+        ),
+      ],
     );
   }
 }
