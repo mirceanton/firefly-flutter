@@ -48,12 +48,29 @@ jobs:
 
       - run: flutter pub get
 
-      # Flutter's build-name must be a plain x.y.z — strip the tag's leading
-      # "v" (e.g. v1.2.3 -> 1.2.3). build-number just needs to be an
-      # increasing integer, the run number does fine for that.
+      # Strip the tag's leading "v" (e.g. v1.2.3 -> 1.2.3, v1.2.3-rc.1 ->
+      # 1.2.3-rc.1). Flutter's --build-name needs the plain x.y.z form
+      # though — it feeds Android's versionName, which is just a free-form
+      # string and would tolerate a -rc.1 suffix fine, but Flutter's own
+      # validation doesn't, so build_name drops any -suffix. build-number
+      # just needs to be an increasing integer, the run number does fine.
+      #
+      # A tag with a semver pre-release suffix (anything after the first
+      # "-") is treated as a release candidate: published as a GitHub
+      # pre-release rather than a full release, and excluded from the
+      # ghcr.io ":latest" tag, so an RC never becomes what a fresh install
+      # or `docker pull ...:latest` gets by default.
       - name: Derive version from tag
         id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build_name=${version%%-*}" >> "$GITHUB_OUTPUT"
+          if [[ "$version" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
 
       # Decodes into the runner's own temp dir (cleaned up with the runner,
       # never part of the checkout) rather than anywhere under the repo.
@@ -76,7 +93,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           flutter build apk --release --target-platform android-arm64 \
-            --build-name="${{ steps.version.outputs.version }}" \
+            --build-name="${{ steps.version.outputs.build_name }}" \
             --build-number="${{ github.run_number }}"
 
       - name: Build web bundle
@@ -96,6 +113,21 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Skips the ":latest" tag for release candidates — see the "Derive
+      # version from tag" step's comment.
+      - name: Compute docker tags
+        id: docker_tags
+        run: |
+          tags="ghcr.io/${{ github.repository }}:${{ steps.version.outputs.version }}"
+          if [ "${{ steps.version.outputs.prerelease }}" = "false" ]; then
+            tags="$tags"$'\n'"ghcr.io/${{ github.repository }}:latest"
+          fi
+          {
+            echo "tags<<TAGS_EOF"
+            echo "$tags"
+            echo "TAGS_EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Build and push web container image
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7
         with:
@@ -103,9 +135,7 @@ jobs:
           file: docker/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ghcr.io/${{ github.repository }}:${{ steps.version.outputs.version }}
-            ghcr.io/${{ github.repository }}:latest
+          tags: ${{ steps.docker_tags.outputs.tags }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -122,4 +152,6 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
+          prerelease: ${{ steps.version.outputs.prerelease }}
+          make_latest: ${{ steps.version.outputs.prerelease == 'false' }}
           files: dist/*
