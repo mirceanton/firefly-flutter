@@ -148,10 +148,27 @@ jobs:
           (cd build/web && zip -qr "../../dist/firefly-flutter-${GITHUB_REF_NAME}-web.zip" .)
           (cd dist && sha256sum -- * > checksums.txt)
 
+      # This repo has GitHub's immutable-releases setting on, which locks
+      # asset uploads the instant a release is published. Standard releases
+      # are created already-published with assets attached in the same
+      # call, so they're unaffected. Prereleases are different: to keep
+      # release.prereleased firing for any downstream workflow, this action
+      # publishes them immediately by default too — which loses the race
+      # against the immutable-release lock and drops assets mid-upload (see
+      # softprops/action-gh-release#771). So prereleases are created as
+      # drafts instead (mutable regardless of publish state) and published
+      # explicitly in the next step, after every asset has landed.
       - name: Create release and upload assets
         uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           prerelease: ${{ steps.version.outputs.prerelease }}
+          draft: ${{ steps.version.outputs.prerelease }}
           make_latest: ${{ steps.version.outputs.prerelease == 'false' }}
           files: dist/*
+
+      - name: Publish release candidate
+        if: steps.version.outputs.prerelease == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false --repo "${{ github.repository }}"
