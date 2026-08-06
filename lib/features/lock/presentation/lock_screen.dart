@@ -6,10 +6,12 @@ import '../../../core/auth/auth_state.dart';
 import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
 
-/// Shown whenever app lock is enabled and the current session hasn't been
-/// unlocked yet — see the router's redirect logic for when that is. Doesn't
-/// navigate anywhere itself on success; unlocking flips [appUnlockedProvider]
-/// and the router's own redirect takes it from there.
+/// Shown as a full-screen overlay (see the `builder` in main.dart) whenever
+/// app lock is enabled and the current session hasn't been unlocked yet.
+/// Drawn on top of the existing screen rather than routed to, so whatever
+/// was on screen — and its state — stays put underneath. Doesn't navigate
+/// anywhere itself on success; unlocking flips [appUnlockedProvider] and
+/// main.dart's overlay just stops rendering.
 class LockScreen extends ConsumerStatefulWidget {
   const LockScreen({super.key});
 
