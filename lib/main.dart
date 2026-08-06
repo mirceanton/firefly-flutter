@@ -7,6 +7,7 @@ import 'core/offline/connectivity.dart';
 import 'core/offline/offline_queue.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/lock/presentation/lock_screen.dart';
 
 void main() {
   runApp(const ProviderScope(child: FireflyApp()));
@@ -69,6 +70,19 @@ class _FireflyAppState extends ConsumerState<FireflyApp>
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       routerConfig: router,
+      // Drawn as an overlay rather than a routed screen so that whatever
+      // was on screen when the app got backgrounded — e.g. a
+      // partially-filled transaction form — stays mounted underneath and
+      // is still there once unlocked, instead of being torn down and
+      // rebuilt from scratch by a route change.
+      builder: (context, child) {
+        final authenticated =
+            ref.watch(authNotifierProvider).value is Authenticated;
+        final lockEnabled = ref.watch(appLockEnabledProvider).value ?? false;
+        final unlocked = ref.watch(appUnlockedProvider);
+        final locked = authenticated && lockEnabled && !unlocked;
+        return Stack(children: [?child, if (locked) const LockScreen()]);
+      },
     );
   }
 }

@@ -7,7 +7,6 @@ import '../../features/accounts/presentation/accounts_screen.dart';
 import '../../features/budgets/presentation/budget_detail_screen.dart';
 import '../../features/budgets/presentation/budgets_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
-import '../../features/lock/presentation/lock_screen.dart';
 import '../../features/organize/presentation/organize_item_detail_screen.dart';
 import '../../features/organize/presentation/organize_screen.dart';
 import '../../features/reports/presentation/reports_screen.dart';
@@ -36,7 +35,6 @@ class _RouterRefreshListenable extends ChangeNotifier {
   _RouterRefreshListenable(Ref ref) {
     ref.listen(authNotifierProvider, (_, _) => notifyListeners());
     ref.listen(appLockEnabledProvider, (_, _) => notifyListeners());
-    ref.listen(appUnlockedProvider, (_, _) => notifyListeners());
   }
 }
 
@@ -59,13 +57,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           if (!lockEnabledAsync.hasValue) {
             // Still reading the app-lock preference — hold on splash
             // rather than risk a flash of real content before knowing
-            // whether it needs to be gated.
+            // whether it needs to be gated (see the lock overlay in
+            // main.dart, which is what actually enforces it).
             return loc == '/splash' ? null : '/splash';
           }
-          if (lockEnabledAsync.value! && !ref.read(appUnlockedProvider)) {
-            return loc == '/lock' ? null : '/lock';
-          }
-          if (loc == '/setup' || loc == '/splash' || loc == '/lock') {
+          if (loc == '/setup' || loc == '/splash') {
             return '/dashboard';
           }
           return null;
@@ -86,7 +82,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SplashScreen(),
       ),
       GoRoute(path: '/setup', builder: (context, state) => const SetupScreen()),
-      GoRoute(path: '/lock', builder: (context, state) => const LockScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             AdaptiveScaffold(navigationShell: navigationShell),
