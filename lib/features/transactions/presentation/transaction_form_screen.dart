@@ -69,12 +69,24 @@ class TransactionFormPreset {
     required this.accountName,
     required this.type,
     this.locked = false,
+    this.counterpartyName,
+    this.amount,
+    this.date,
   });
 
   final String accountId;
   final String accountName;
   final TransactionTypeProperty type;
   final bool locked;
+
+  /// Prefills the payee/payer field as freeform text (no id), same as if
+  /// the user had typed it without picking a suggestion.
+  final String? counterpartyName;
+
+  /// Prefills the first split's amount, formatted like `"26.50"`.
+  final String? amount;
+
+  final DateTime? date;
 }
 
 /// Handles both quick-add (`editingTransaction == null`) and edit
@@ -179,6 +191,13 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
         _type = preset.type;
         _assetAccountController.text = preset.accountName;
         _assetAccountId = preset.accountId;
+        if (preset.counterpartyName != null) {
+          _counterAccountController.text = preset.counterpartyName!;
+        }
+        if (preset.amount != null) {
+          _splits.first.amountController.text = preset.amount!;
+        }
+        if (preset.date != null) _date = preset.date!;
       }
     }
   }

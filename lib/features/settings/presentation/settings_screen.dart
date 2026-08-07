@@ -16,6 +16,8 @@ import '../../../core/widgets/async_value_view.dart';
 import '../../../core/widgets/period_dropdown.dart';
 import '../../../core/widgets/search_picker_field.dart';
 import '../../dashboard/application/dashboard_providers.dart';
+import '../../notifications/application/notification_review_providers.dart';
+import '../../notifications/presentation/notification_review_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -130,6 +132,15 @@ class SettingsScreen extends ConsumerWidget {
                 Text('SECURITY', style: Theme.of(context).textTheme.labelLarge),
                 const SizedBox(height: AppSpacing.md),
                 const _AppLockToggle(),
+                const SizedBox(height: AppSpacing.xxl),
+                Text(
+                  'TRANSACTION CAPTURE',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                const _NotificationSourceMappingSection(),
+                const SizedBox(height: AppSpacing.md),
+                const _NotificationReviewButton(),
                 const SizedBox(height: AppSpacing.xxl),
                 Text(
                   'NOTIFICATION CAPTURE (DEV)',
@@ -406,6 +417,111 @@ class _AppLockToggle extends ConsumerWidget {
       onChanged: appLockAsync.isLoading
           ? null
           : (enable) => _onChanged(context, ref, enable),
+    );
+  }
+}
+
+/// One Firefly asset account picker per [NotificationSourceAccount] — which
+/// account a captured Revolut/Raiffeisen/Ticket Restaurant notification
+/// should become a transaction against. A candidate whose source has no
+/// mapping here shows up disabled in the review queue.
+class _NotificationSourceMappingSection extends ConsumerWidget {
+  const _NotificationSourceMappingSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mappingAsync = ref.watch(notificationSourceMappingProvider);
+    final accountsAsync = ref.watch(assetAccountsProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Which Firefly account each captured payment source maps to.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AsyncValueView(
+          value: accountsAsync,
+          onRetry: () => ref.invalidate(assetAccountsProvider),
+          data: (accounts) => Column(
+            children: [
+              for (final source in NotificationSourceAccount.values)
+                _SourceAccountRow(
+                  source: source,
+                  accounts: accounts,
+                  selectedId: mappingAsync.value?[source],
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SourceAccountRow extends ConsumerWidget {
+  const _SourceAccountRow({
+    required this.source,
+    required this.accounts,
+    required this.selectedId,
+  });
+
+  final NotificationSourceAccount source;
+  final List<AccountRead> accounts;
+  final String? selectedId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Guards against a mapping pointing at an account that no longer
+    // exists (deleted in Firefly since it was mapped here).
+    final validSelectedId = accounts.any((a) => a.id == selectedId)
+        ? selectedId
+        : null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: Row(
+        children: [
+          Expanded(child: Text(source.label)),
+          DropdownButton<String?>(
+            value: validSelectedId,
+            hint: const Text('Not mapped'),
+            items: [
+              const DropdownMenuItem(value: null, child: Text('Not mapped')),
+              for (final account in accounts)
+                DropdownMenuItem(
+                  value: account.id,
+                  child: Text(account.attributes.name),
+                ),
+            ],
+            onChanged: (accountId) => ref
+                .read(notificationSourceMappingProvider.notifier)
+                .setAccount(source, accountId),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NotificationReviewButton extends ConsumerWidget {
+  const _NotificationReviewButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(notificationCandidatesProvider).value?.length;
+    return OutlinedButton.icon(
+      onPressed: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => const NotificationReviewScreen(),
+        ),
+      ),
+      icon: const Icon(Icons.receipt_long_outlined, size: 18),
+      label: Text(
+        count == null || count == 0
+            ? 'Review captured transactions'
+            : 'Review captured transactions ($count pending)',
+      ),
     );
   }
 }
