@@ -1,4 +1,11 @@
 {
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-    "extends": [ "github>mirceanton/renovate-config//default.json5" ]
+    "extends": [ "github>mirceanton/renovate-config//default.json5" ],
+
+    // dev.flutter.flutter-plugin-loader isn't a published artifact -- it's
+    // resolved locally via `includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")`
+    // in android/settings.gradle.kts, so Renovate can never look up a real
+    // version for it. Its "version" tracks the bundled Flutter SDK, not an
+    // independent release.
+    "ignoreDeps": ["dev.flutter.flutter-plugin-loader:dev.flutter.flutter-plugin-loader.gradle.plugin"]
 }
