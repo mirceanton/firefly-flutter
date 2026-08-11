@@ -6,7 +6,9 @@ plugins {
 
 android {
     namespace = "com.mirceanton.firefly_flutter"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_secure_storage 11.x requires compileSdk 37+; override the
+    // Flutter-provided default (36) until the Flutter SDK bumps it.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
