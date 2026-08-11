@@ -6,6 +6,9 @@
     // resolved locally via `includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")`
     // in android/settings.gradle.kts, so Renovate can never look up a real
     // version for it. Its "version" tracks the bundled Flutter SDK, not an
-    // independent release.
-    "ignoreDeps": ["dev.flutter.flutter-plugin-loader:dev.flutter.flutter-plugin-loader.gradle.plugin"]
+    // independent release. ignoreDeps matches on depName, which for a
+    // gradle plugin is just the plugin id (no ".gradle.plugin" suffix) --
+    // that suffixed form is packageName, and using it here silently never
+    // matched anything.
+    "ignoreDeps": ["dev.flutter.flutter-plugin-loader"]
 }
