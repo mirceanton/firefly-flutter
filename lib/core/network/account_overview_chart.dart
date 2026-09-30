@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:firefly_api_client/firefly_api_client.dart';
-import 'package:flutter/material.dart' show DateTimeRange;
+import 'package:material_ui/material_ui.dart' show DateTimeRange;
 
 /// Raw hand-parsed call to `/v1/chart/account/overview`. Firefly's OpenAPI
 /// spec models each chart entry only as `{"key": string}` — it can't

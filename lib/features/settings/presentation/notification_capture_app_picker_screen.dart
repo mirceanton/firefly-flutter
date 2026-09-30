@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/native/notification_capture.dart';
 import '../../../core/theme/design_tokens.dart';

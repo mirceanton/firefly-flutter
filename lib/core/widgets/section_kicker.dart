@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Small uppercase section header ("ACCOUNTS", "TRANSACTIONS"), optionally
 /// paired with a trailing action (a link, a button) on the same row.

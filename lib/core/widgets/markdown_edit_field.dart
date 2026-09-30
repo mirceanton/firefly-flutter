@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/design_tokens.dart';
 import '../theme/firefly_colors.dart';
@@ -87,7 +87,16 @@ class _MarkdownEditFieldState extends State<MarkdownEditField> {
                           color: colors.text.withValues(alpha: 0.4),
                         ),
                       )
-                    : MarkdownBody(data: text),
+                    // flutter_markdown_plus still resolves its styles through the
+                    // legacy package:flutter/material.dart Theme, which a
+                    // material_ui MaterialApp doesn't provide — without this
+                    // bridge the preview falls back to the default light
+                    // typography (near-black Roboto on our dark background).
+                    // Drop once flutter_markdown_plus migrates to material_ui.
+                    // ignore: deprecated_member_use
+                    : MaterialUiCompatibilityBridge(
+                        child: MarkdownBody(data: text),
+                      ),
               );
             },
           ),

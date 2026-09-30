@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Consistent loading / error / data rendering for an [AsyncValue], with a
 /// retry action on error. Keeps showing the previous data (with a subtle
