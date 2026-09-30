@@ -23,7 +23,7 @@ jobs:
     name: Build and publish release assets
     runs-on: ubuntu-latest
     env:
-      FLUTTER_VERSION: "3.44.7"
+      FLUTTER_VERSION: "3.47.5"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
