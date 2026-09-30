@@ -39,6 +39,29 @@ jobs:
     name: Build Android (debug)
     runs-on: ubuntu-latest
     steps:
+      # A cold Gradle + AGP + Android SDK + Flutter build overflows the
+      # runner's ~14GB of free disk — assembleDebug dies with
+      # "java.io.IOException: No space left on device", failing every PR.
+      # Drop preinstalled toolchains this job never touches (the Android SDK
+      # and the hosted tool cache that setup-java/flutter-action use stay).
+      # Deliberately the first step so it doesn't share a diff hunk with the
+      # pinned-action lines Renovate rewrites below.
+      - name: Free up disk space
+        run: |
+          df -h /
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/share/swift \
+            /usr/local/.ghcup \
+            /opt/ghc \
+            /usr/local/share/boost \
+            /usr/local/share/powershell \
+            /usr/local/share/chromium \
+            /usr/lib/google-cloud-sdk \
+            /opt/hostedtoolcache/CodeQL
+          docker system prune --all --force --volumes
+          df -h /
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6
@@ -64,7 +87,13 @@ jobs:
           restore-keys: gradle-${{ runner.os }}-
 
       - run: flutter pub get
-      - run: flutter build apk --debug
+      # arm64 only, matching release.yml — the default debug build also packs
+      # armeabi-v7a and x86_64 native libs, roughly tripling the output size.
+      - run: flutter build apk --debug --target-platform android-arm64
+
+      - name: Disk usage after build
+        if: always()
+        run: df -h /
 
   build-web:
     name: Build web
