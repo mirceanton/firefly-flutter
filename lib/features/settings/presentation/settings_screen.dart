@@ -1,7 +1,7 @@
 import 'package:firefly_api_client/firefly_api_client.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/auth/app_lock_providers.dart';

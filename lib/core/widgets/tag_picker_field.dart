@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Multi-select chip input for tags, with debounced suggestions from
 /// existing tags. Firefly creates tags on the fly from whatever names are

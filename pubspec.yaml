@@ -22,12 +22,13 @@ dependencies:
   shared_preferences: ^2.5.5
   connectivity_plus: ^7.3.1
   uuid: ^4.6.0
-  google_fonts: ^8.2.0
+  google_fonts: ^9.0.0
   image_picker: ^1.2.3
   flutter_markdown_plus: ^1.0.12
   local_auth: ^3.0.2
   path_provider: ^2.1.6
   share_plus: ^13.3.0
+  material_ui: ^1.4.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

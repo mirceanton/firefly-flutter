@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A selectable relative time window (Reports' period dropdown, Account
 /// detail's balance-history/transactions filter, ...).

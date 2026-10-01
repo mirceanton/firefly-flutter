@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A text field backed by an async, debounced search (Firefly's
 /// autocomplete/search endpoints), showing matches in an inline list below

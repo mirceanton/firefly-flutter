@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// "Broadsheet" design-language tokens: base surfaces/ink plus colorblind-safe
 /// money semantics (no red/green pairing — expense uses magenta/crimson,

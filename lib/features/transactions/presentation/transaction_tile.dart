@@ -1,6 +1,6 @@
 import 'package:firefly_api_client/firefly_api_client.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/design_tokens.dart';
 import '../../../core/theme/firefly_colors.dart';
