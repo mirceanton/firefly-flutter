@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/notifications/presentation/capture_inbox.dart';
 import '../theme/design_tokens.dart';
 import '../theme/firefly_colors.dart';
 import 'accent_fab.dart';
@@ -12,6 +13,7 @@ import 'nav_add_sheet.dart';
 /// layouts, backed by go_router's [StatefulNavigationShell] so each tab
 /// keeps its own navigation stack. "Add" isn't a routed destination — it
 /// opens a modal sheet of creation shortcuts (see [showNavAddSheet]).
+/// Every tab also gets the pending-captures button ([PendingCapturesFab]).
 class AdaptiveScaffold extends StatelessWidget {
   const AdaptiveScaffold({super.key, required this.navigationShell});
 
@@ -38,6 +40,7 @@ class AdaptiveScaffold extends StatelessWidget {
 
     if (isWide) {
       return Scaffold(
+        floatingActionButton: const PendingCapturesFab(),
         body: Row(
           children: [
             Container(
@@ -83,6 +86,7 @@ class AdaptiveScaffold extends StatelessWidget {
     }
 
     return Scaffold(
+      floatingActionButton: const PendingCapturesFab(),
       body: navigationShell,
       bottomNavigationBar: SizedBox(
         height: 76,

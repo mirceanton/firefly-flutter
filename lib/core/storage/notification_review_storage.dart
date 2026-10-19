@@ -29,6 +29,11 @@ extension NotificationSourceAccountLabel on NotificationSourceAccount {
 /// Resolved candidates are tracked by id rather than a file offset into the
 /// capture log, since the whole (small, personal) capture file is re-parsed
 /// and re-correlated on every read — see `notification_review_providers.dart`.
+///
+/// Written from two isolates: the UI's, and the headless capture engine's
+/// (`capture_background.dart`, e.g. a notification's "Save" button). Each
+/// keeps its own in-memory copy of [SharedPreferences], so read-modify-write
+/// updates reload first to avoid overwriting the other isolate's changes.
 class NotificationReviewStorage {
   NotificationReviewStorage(this._prefs);
 
@@ -36,14 +41,33 @@ class NotificationReviewStorage {
 
   static const _resolvedIdsKey = 'notification_review_resolved_ids';
   static const _sourceMappingKey = 'notification_review_source_accounts';
+  static const _alertedIdsKey = 'notification_review_alerted_ids';
 
   Set<String> resolvedIds() {
     return (_prefs.getStringList(_resolvedIdsKey) ?? const []).toSet();
   }
 
-  Future<void> markResolved(String id) {
+  Future<void> markResolved(String id) async {
+    await _prefs.reload();
     final ids = resolvedIds()..add(id);
-    return _prefs.setStringList(_resolvedIdsKey, ids.toList());
+    await _prefs.setStringList(_resolvedIdsKey, ids.toList());
+  }
+
+  /// Undoes [markResolved] — puts a dismissed candidate back in the queue.
+  Future<void> unmarkResolved(String id) async {
+    await _prefs.reload();
+    final ids = resolvedIds()..remove(id);
+    await _prefs.setStringList(_resolvedIdsKey, ids.toList());
+  }
+
+  /// Candidates a "captured transaction" notification was already posted
+  /// for, so re-processing the capture log doesn't alert on them again.
+  Set<String> alertedIds() {
+    return (_prefs.getStringList(_alertedIdsKey) ?? const []).toSet();
+  }
+
+  Future<void> saveAlertedIds(Set<String> ids) {
+    return _prefs.setStringList(_alertedIdsKey, ids.toList());
   }
 
   Map<NotificationSourceAccount, String> sourceAccountMapping() {

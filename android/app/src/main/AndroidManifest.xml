@@ -6,6 +6,9 @@
          APKs could not make any network request at all. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- Android 13+: needed for the "captured a transaction" notifications
+         (see CaptureNotifications), requested at runtime. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="FireFly Companion"
         android:name="${applicationName}"
@@ -38,9 +41,9 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
-        <!-- Dev-only capture tool, see NotificationCaptureService. Requires
-             "notification access", which Android only grants through
-             Settings or adb — there's no runtime permission dialog for it. -->
+        <!-- See NotificationCaptureService. Requires "notification access",
+             which Android only grants through Settings or adb — there's no
+             runtime permission dialog for it. -->
         <service
             android:name=".NotificationCaptureService"
             android:exported="false"
@@ -49,6 +52,12 @@
                 <action android:name="android.service.notification.NotificationListenerService"/>
             </intent-filter>
         </service>
+
+        <!-- "Save" button on capture notifications, see CaptureNotifications.
+             Only ever targeted by this app's own explicit PendingIntents. -->
+        <receiver
+            android:name=".CaptureActionReceiver"
+            android:exported="false"/>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

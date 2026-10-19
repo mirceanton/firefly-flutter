@@ -1,12 +1,13 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// Dev-only capture tool: pairs with the native `NotificationCaptureService`
+/// Pairs with the native `NotificationCaptureService`
 /// (android/app/.../NotificationCaptureService.kt), which logs notifications
-/// from an allowlist of banking apps to a JSONL file as real samples for
-/// building the future notification-to-transaction parser.
+/// from a user-picked set of banking apps to a JSONL file that
+/// `notification_parsers.dart` turns into candidate transactions.
 ///
 /// `getApplicationSupportDirectory()` resolves to the exact same path the
 /// native side writes to (Android's `context.filesDir`, unmodified — see
@@ -17,6 +18,11 @@ const _notificationCaptureChannel = MethodChannel(
 );
 
 const _captureFileName = 'notification_capture.jsonl';
+
+/// Notification capture only exists on Android — there's no equivalent
+/// listener API anywhere else this app builds for.
+bool get notificationCaptureSupported =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
 /// Opens Android's notification listener access settings screen — there's
 /// no runtime permission dialog for this, it's the only way to grant it
@@ -81,4 +87,93 @@ Future<void> setTrackedPackages(Set<String> packages) async {
     'setTrackedPackages',
     packages.toList(),
   );
+}
+
+class NotificationCaptureStatus {
+  const NotificationCaptureStatus({
+    required this.listenerAccessGranted,
+    required this.alertsEnabled,
+  });
+
+  /// Whether "notification access" is granted — without it nothing gets
+  /// captured at all.
+  final bool listenerAccessGranted;
+
+  /// Whether this app may post its own notifications (Android 13+ runtime
+  /// permission) — without it captures still land in the review queue,
+  /// just silently.
+  final bool alertsEnabled;
+}
+
+Future<NotificationCaptureStatus> getNotificationCaptureStatus() async {
+  final result = await _notificationCaptureChannel
+      .invokeMapMethod<String, Object?>('getCaptureStatus');
+  return NotificationCaptureStatus(
+    listenerAccessGranted: result?['listenerAccessGranted'] == true,
+    alertsEnabled: result?['alertsEnabled'] == true,
+  );
+}
+
+/// Shows Android 13+'s notification permission dialog, if Android still
+/// allows asking. The result isn't reported back — re-check
+/// [getNotificationCaptureStatus] once the app resumes.
+Future<void> requestCaptureAlertPermission() async {
+  await _notificationCaptureChannel.invokeMethod('requestAlertPermission');
+}
+
+Future<void> openAppNotificationSettings() async {
+  await _notificationCaptureChannel.invokeMethod('openAppNotificationSettings');
+}
+
+/// Removes the "captured transaction" notification for [candidateId], once
+/// it's been handled in-app.
+Future<void> cancelCaptureNotification(String candidateId) async {
+  if (!notificationCaptureSupported) return;
+  await _notificationCaptureChannel.invokeMethod(
+    'cancelCaptureNotification',
+    candidateId,
+  );
+}
+
+/// A capture notification (or its "Edit" button) that opened the app.
+class CaptureOpenRequest {
+  const CaptureOpenRequest({required this.candidateId, required this.edit});
+
+  final String candidateId;
+
+  /// True for the "Edit" button — go straight to the transaction form
+  /// rather than just the review pager.
+  final bool edit;
+}
+
+/// Consumes the pending open request, if a capture notification launched
+/// or resumed the app since the last call.
+Future<CaptureOpenRequest?> takePendingCaptureOpen() async {
+  if (!notificationCaptureSupported) return null;
+  final result = await _notificationCaptureChannel
+      .invokeMapMethod<String, Object?>('takePendingCaptureOpen');
+  final id = result?['id'];
+  if (id is! String) return null;
+  return CaptureOpenRequest(candidateId: id, edit: result?['edit'] == true);
+}
+
+/// Native → Dart events on the capture channel: [onCapturesChanged] after
+/// a new capture was processed or a notification's "Save" button submitted
+/// one in the background (`saved`), and [onOpenRequested] when a capture
+/// notification was tapped while the app was already running (follow up
+/// with [takePendingCaptureOpen]).
+void listenForCaptureEvents({
+  required void Function({required bool saved}) onCapturesChanged,
+  required VoidCallback onOpenRequested,
+}) {
+  if (!notificationCaptureSupported) return;
+  _notificationCaptureChannel.setMethodCallHandler((call) async {
+    switch (call.method) {
+      case 'capturesChanged':
+        final args = call.arguments;
+        onCapturesChanged(saved: args is Map && args['saved'] == true);
+      case 'captureOpenRequested':
+        onOpenRequested();
+    }
+  });
 }

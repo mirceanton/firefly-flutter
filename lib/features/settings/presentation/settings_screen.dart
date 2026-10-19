@@ -17,7 +17,7 @@ import '../../../core/widgets/period_dropdown.dart';
 import '../../../core/widgets/search_picker_field.dart';
 import '../../dashboard/application/dashboard_providers.dart';
 import '../../notifications/application/notification_review_providers.dart';
-import '../../notifications/presentation/notification_review_screen.dart';
+import '../../notifications/presentation/capture_inbox.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -143,7 +143,7 @@ class SettingsScreen extends ConsumerWidget {
                 const _NotificationReviewButton(),
                 const SizedBox(height: AppSpacing.xxl),
                 Text(
-                  'NOTIFICATION CAPTURE (DEV)',
+                  'NOTIFICATION CAPTURE',
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -511,11 +511,7 @@ class _NotificationReviewButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(notificationCandidatesProvider).value?.length;
     return OutlinedButton.icon(
-      onPressed: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => const NotificationReviewScreen(),
-        ),
-      ),
+      onPressed: () => openCaptureReview(context),
       icon: const Icon(Icons.receipt_long_outlined, size: 18),
       label: Text(
         count == null || count == 0
@@ -535,22 +531,50 @@ class _NotificationCaptureSection extends StatefulWidget {
 }
 
 class _NotificationCaptureSectionState
-    extends State<_NotificationCaptureSection> {
+    extends State<_NotificationCaptureSection>
+    with WidgetsBindingObserver {
   late Future<int> _countFuture;
   late Future<Set<String>> _trackedFuture;
+  late Future<NotificationCaptureStatus> _statusFuture;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _countFuture = countCapturedNotifications();
     _trackedFuture = getTrackedPackages();
+    _statusFuture = getNotificationCaptureStatus();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Both permissions are granted outside the app (system settings / the
+  // Android 13+ dialog) — re-check whenever the user comes back.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
   }
 
   void _refresh() {
     setState(() {
       _countFuture = countCapturedNotifications();
       _trackedFuture = getTrackedPackages();
+      _statusFuture = getNotificationCaptureStatus();
     });
+  }
+
+  Future<void> _enableAlerts() async {
+    await requestCaptureAlertPermission();
+    // Android only shows its dialog a limited number of times; past that
+    // (or before Android 13, where there's no dialog) the switch lives in
+    // the app's notification settings.
+    final status = await getNotificationCaptureStatus();
+    if (!status.alertsEnabled) await openAppNotificationSettings();
+    _refresh();
   }
 
   Future<void> _openPicker(BuildContext context) async {
@@ -586,16 +610,53 @@ class _NotificationCaptureSectionState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Captures notifications from apps you pick below as raw samples '
-          'for building an auto-transaction feature. Nothing leaves the '
-          'device until you tap Export.',
+          'Reads payment notifications from the apps you pick below and '
+          'turns them into transactions to review. The raw notifications '
+          'never leave the device unless you tap Export.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: AppSpacing.sm),
-        OutlinedButton.icon(
-          onPressed: openNotificationAccessSettings,
-          icon: const Icon(Icons.notifications_active_outlined, size: 18),
-          label: const Text('Grant notification access'),
+        FutureBuilder<NotificationCaptureStatus>(
+          future: _statusFuture,
+          builder: (context, snapshot) {
+            final status = snapshot.data;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: openNotificationAccessSettings,
+                  icon: Icon(
+                    status?.listenerAccessGranted == true
+                        ? Icons.check
+                        : Icons.notifications_active_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    status?.listenerAccessGranted == true
+                        ? 'Notification access granted'
+                        : 'Grant notification access',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                OutlinedButton.icon(
+                  onPressed: status?.alertsEnabled == true
+                      ? openAppNotificationSettings
+                      : _enableAlerts,
+                  icon: Icon(
+                    status?.alertsEnabled == true
+                        ? Icons.check
+                        : Icons.notification_add_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    status?.alertsEnabled == true
+                        ? 'Capture alerts on'
+                        : 'Turn on capture alerts',
+                  ),
+                ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: AppSpacing.sm),
         FutureBuilder<Set<String>>(

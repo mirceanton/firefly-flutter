@@ -7,6 +7,8 @@ import '../../features/accounts/presentation/accounts_screen.dart';
 import '../../features/budgets/presentation/budget_detail_screen.dart';
 import '../../features/budgets/presentation/budgets_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
+import '../../features/notifications/presentation/capture_inbox.dart';
+import '../../features/notifications/presentation/capture_review_screen.dart';
 import '../../features/organize/presentation/organize_item_detail_screen.dart';
 import '../../features/organize/presentation/organize_screen.dart';
 import '../../features/reports/presentation/reports_screen.dart';
@@ -84,7 +86,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/setup', builder: (context, state) => const SetupScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
-            AdaptiveScaffold(navigationShell: navigationShell),
+            CaptureOpenRequestListener(
+              child: AdaptiveScaffold(navigationShell: navigationShell),
+            ),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -162,6 +166,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
+      ),
+      // `focus` opens on one candidate (a tapped capture notification);
+      // `edit=1` also opens the transaction form for it straight away.
+      GoRoute(
+        path: '/captures',
+        builder: (context, state) => CaptureReviewScreen(
+          focusId: state.uri.queryParameters['focus'],
+          openEditor: state.uri.queryParameters['edit'] == '1',
+        ),
       ),
       GoRoute(
         path: '/organize/categories/:id',

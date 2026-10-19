@@ -3,15 +3,26 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/auth/app_lock_providers.dart';
 import 'core/auth/auth_state.dart';
+import 'core/native/notification_capture.dart';
 import 'core/offline/connectivity.dart';
 import 'core/offline/offline_queue.dart';
+import 'core/providers/ledger_revision_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/lock/presentation/lock_screen.dart';
+import 'features/notifications/application/capture_background.dart';
+import 'features/notifications/application/notification_review_providers.dart';
 
 void main() {
   runApp(const ProviderScope(child: FireflyApp()));
 }
+
+/// Entrypoint for the native, UI-less `CaptureEngine` (android/.../
+/// CaptureEngine.kt), which runs notification-capture work while the app
+/// isn't open. Has to live in this library: that's where the engine looks
+/// it up by name.
+@pragma('vm:entry-point')
+Future<void> captureBackgroundMain() => runCaptureBackground();
 
 class FireflyApp extends ConsumerStatefulWidget {
   const FireflyApp({super.key});
@@ -26,6 +37,19 @@ class _FireflyAppState extends ConsumerState<FireflyApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    listenForCaptureEvents(
+      onCapturesChanged: ({required saved}) {
+        ref.read(notificationCandidatesProvider.notifier).refresh();
+        if (saved) {
+          // A notification's "Save" button stored (or offline-queued) a
+          // transaction from the background engine, behind this one's back.
+          ref.invalidate(offlineQueueProvider);
+          ref.read(ledgerRevisionProvider.notifier).bump();
+        }
+      },
+      onOpenRequested: () =>
+          ref.read(captureOpenSignalProvider.notifier).bump(),
+    );
   }
 
   @override
@@ -40,6 +64,11 @@ class _FireflyAppState extends ConsumerState<FireflyApp>
   // (nothing to re-lock before then) and while lock is enabled at all.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Anything captured while backgrounded should be in the pending count
+    // the moment the app is back.
+    if (state == AppLifecycleState.resumed && notificationCaptureSupported) {
+      ref.read(notificationCandidatesProvider.notifier).refresh();
+    }
     if (state != AppLifecycleState.paused) return;
     if (ref.read(appLockEnabledProvider).value != true) return;
     ref.read(appUnlockedProvider.notifier).lock();
