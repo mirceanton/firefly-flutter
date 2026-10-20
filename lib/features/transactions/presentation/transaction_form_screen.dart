@@ -62,7 +62,9 @@ class _SplitRow {
 /// A preset asset account (and transaction type) to prefill quick-add with,
 /// e.g. from a dashboard account row. [locked] means the account field
 /// starts as a read-only row with a "Change" link to unlock it, rather than
-/// a plain editable field.
+/// a plain editable field. The account can be left out (a captured
+/// notification whose source isn't mapped to an account yet) to prefill
+/// just the other fields.
 class TransactionFormPreset {
   const TransactionFormPreset({
     required this.accountId,
@@ -74,8 +76,8 @@ class TransactionFormPreset {
     this.date,
   });
 
-  final String accountId;
-  final String accountName;
+  final String? accountId;
+  final String? accountName;
   final TransactionTypeProperty type;
   final bool locked;
 
@@ -136,6 +138,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
   bool get _accountLocked =>
       !widget.isEditing &&
       (widget.preset?.locked ?? false) &&
+      widget.preset?.accountId != null &&
       !_accountUnlocked;
 
   Color _typeColor(FireflyColors colors) {
@@ -189,7 +192,7 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       final preset = widget.preset;
       if (preset != null) {
         _type = preset.type;
-        _assetAccountController.text = preset.accountName;
+        _assetAccountController.text = preset.accountName ?? '';
         _assetAccountId = preset.accountId;
         if (preset.counterpartyName != null) {
           _counterAccountController.text = preset.counterpartyName!;

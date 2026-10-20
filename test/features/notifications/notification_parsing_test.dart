@@ -208,6 +208,96 @@ void main() {
     );
   });
 
+  group('parseNotification — shapes that used to slip through', () {
+    test('Revolut amount with a comma thousands separator', () {
+      final event = parseNotification(
+        CaptureRecord(
+          timestamp: DateTime.parse('2024-08-10T10:00:00.000Z'),
+          package: 'com.revolut.revolut',
+          title: 'ElectroShop',
+          text: '🛍 You spent RON1,249.99\nRON balance: RON2,000.01',
+        ),
+      );
+      expect(event!.amount, closeTo(1249.99, 0.001));
+      expect(event.balance, closeTo(2000.01, 0.001));
+    });
+
+    test('Revolut foreign spend in a currency other than USD', () {
+      final event = parseNotification(
+        CaptureRecord(
+          timestamp: DateTime.parse('2024-08-10T10:00:00.000Z'),
+          package: 'com.revolut.revolut',
+          title: 'Bakery Wien',
+          text: '🥐 Paid €4.20 (RON20.90) at Bakery Wien\nRON Balance: RON100',
+        ),
+      );
+      expect(event!.amount, closeTo(20.90, 0.001));
+    });
+
+    test('Revolut "Paid RON… at …" without a conversion', () {
+      final event = parseNotification(
+        CaptureRecord(
+          timestamp: DateTime.parse('2024-08-10T10:00:00.000Z'),
+          package: 'com.revolut.revolut',
+          title: 'StreamCo',
+          text: 'Paid RON49.99 at StreamCo',
+        ),
+      );
+      expect(event!.amount, closeTo(49.99, 0.001));
+    });
+
+    test('Google Wallet amount over a thousand, with an extra line', () {
+      final event = parseNotification(
+        CaptureRecord(
+          timestamp: DateTime.parse('2024-08-10T10:00:00.000Z'),
+          package: 'com.google.android.apps.walletnfcrel',
+          title: 'FURNITURE STORE',
+          text: 'RON1,200.00 with Revolut\nTap for details',
+        ),
+      );
+      expect(event!.amount, closeTo(1200.00, 0.001));
+      expect(event.account, NotificationSourceAccount.revolut);
+    });
+
+    test('message only present in bigText', () {
+      final event = parseNotification(
+        CaptureRecord(
+          timestamp: DateTime.parse('2024-08-10T10:00:00.000Z'),
+          package: 'ro.raiffeisen.smartmobile',
+          title: 'RAIFFEISEN BANK',
+          text: 'Ai efectuat o tranzactie…',
+          bigText:
+              'Ai efectuat o tranzactie in valoare de 15.30 RON cu cardul '
+              'tau de debit ***1234',
+        ),
+      );
+      expect(event!.amount, closeTo(15.30, 0.001));
+    });
+
+    test('bundled (InboxStyle) notification read from textLines', () {
+      final records = parseCaptureFile(
+        r'{"timestamp":"2024-08-10T10:00:00.000Z","package":'
+        r'"ro.raiffeisen.smartmobile","title":"RAIFFEISEN BANK","text":'
+        r'"2 notificari noi","textLines":["Ai efectuat o tranzactie in '
+        r'valoare de 7 RON cu cardul tau de debit ***1234"]}',
+      );
+      final event = parseNotification(records.single);
+      expect(event!.amount, closeTo(7, 0.001));
+    });
+
+    test('trailing punctuation does not leak into the amount', () {
+      final event = parseNotification(
+        CaptureRecord(
+          timestamp: DateTime.parse('2024-08-10T10:00:00.000Z'),
+          package: 'com.revolut.revolut',
+          title: 'Kiosk',
+          text: 'You spent RON3.50.',
+        ),
+      );
+      expect(event!.amount, closeTo(3.50, 0.001));
+    });
+  });
+
   group('full sample capture file', () {
     final candidates = correlate([
       for (final record in parseCaptureFile(_sampleCaptureFile))

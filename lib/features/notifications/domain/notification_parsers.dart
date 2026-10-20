@@ -11,47 +11,62 @@ const _googleWalletPackage = 'com.google.android.apps.walletnfcrel';
 /// warning, an unrecognized package, ...). Packages without a parser here
 /// simply produce nothing — tracking a new app before writing its parser is
 /// inert, not an error.
+///
+/// Every text field of the notification is tried in turn (see
+/// [CaptureRecord.bodies]), so a message that only made it into `bigText`
+/// or a bundled notification's `textLines` still gets picked up.
 ParsedNotificationEvent? parseNotification(CaptureRecord record) {
-  switch (record.package) {
-    case _revolutPackage:
-      return _parseRevolut(record);
-    case _raiffeisenPackage:
-      return _parseRaiffeisen(record);
-    case _googleWalletPackage:
-      return _parseGoogleWallet(record);
-    default:
-      return null;
+  final parse = switch (record.package) {
+    _revolutPackage => _parseRevolut,
+    _raiffeisenPackage => _parseRaiffeisen,
+    _googleWalletPackage => _parseGoogleWallet,
+    _ => null,
+  };
+  if (parse == null) return null;
+  for (final body in record.bodies) {
+    final event = parse(record, body);
+    if (event != null) return event;
   }
+  return null;
 }
 
-// Two message shapes seen from Revolut:
+/// An amount as these apps print it: either with comma thousands
+/// separators ("1,234.50", "2,500") or without ("12.50", "4"). Commas are
+/// only accepted in proper groups of three so trailing punctuation
+/// ("RON60.00.") can't leak into the number.
+const _amount = r'(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)';
+
+double? _parseAmount(String raw) => double.tryParse(raw.replaceAll(',', ''));
+
+// Message shapes seen from Revolut:
 //   domestic: "<emoji> You spent RON<amount>\nRON balance: RON<balance>"
 //   foreign:  "<emoji> Paid $<amount> (RON<amount>) at <merchant>\n
 //              RON Balance: RON<balance>"
-// Note "RON balance" vs "RON Balance" — Revolut capitalizes it differently
-// between the two shapes, so the balance match is case-insensitive.
-final _revolutForeignAmount = RegExp(r'Paid \$[\d.]+ \(RON([\d.]+)\)');
-final _revolutDomesticAmount = RegExp(r'You spent RON([\d.]+)');
+// The foreign shape's original amount can be in any currency ("€12.00",
+// "£3", ...); only the RON amount in parentheses matters. Note "RON
+// balance" vs "RON Balance" — Revolut capitalizes it differently between
+// the two shapes, so the balance match is case-insensitive.
+final _revolutForeignAmount = RegExp(r'Paid \S+ \(RON\s?' + _amount + r'\)');
+final _revolutPaidAmount = RegExp(r'Paid RON\s?' + _amount);
+final _revolutDomesticAmount = RegExp(r'You spent RON\s?' + _amount);
 final _revolutBalance = RegExp(
-  r'RON balance: RON([\d.]+)',
+  r'RON balance: RON\s?' + _amount,
   caseSensitive: false,
 );
 
-ParsedNotificationEvent? _parseRevolut(CaptureRecord record) {
-  final body = record.body;
-  if (body == null) return null;
-
+ParsedNotificationEvent? _parseRevolut(CaptureRecord record, String body) {
   final match =
       _revolutForeignAmount.firstMatch(body) ??
+      _revolutPaidAmount.firstMatch(body) ??
       _revolutDomesticAmount.firstMatch(body);
   if (match == null) return null;
 
-  final amount = double.tryParse(match.group(1)!);
+  final amount = _parseAmount(match.group(1)!);
   if (amount == null) return null;
 
   final balanceMatch = _revolutBalance.firstMatch(body);
   final balance = balanceMatch != null
-      ? double.tryParse(balanceMatch.group(1)!)
+      ? _parseAmount(balanceMatch.group(1)!)
       : null;
 
   return ParsedNotificationEvent(
@@ -70,17 +85,14 @@ ParsedNotificationEvent? _parseRevolut(CaptureRecord record) {
 // same field, so commas are always stripped rather than treated as a
 // decimal separator.
 final _raiffeisenAmount = RegExp(
-  r'tranzactie in valoare de ([\d,]+(?:\.\d+)?) RON',
+  r'tranzactie in valoare de ' + _amount + r'\s?RON',
 );
 
-ParsedNotificationEvent? _parseRaiffeisen(CaptureRecord record) {
-  final body = record.body;
-  if (body == null) return null;
-
+ParsedNotificationEvent? _parseRaiffeisen(CaptureRecord record, String body) {
   final match = _raiffeisenAmount.firstMatch(body);
   if (match == null) return null;
 
-  final amount = double.tryParse(match.group(1)!.replaceAll(',', ''));
+  final amount = _parseAmount(match.group(1)!);
   if (amount == null) return null;
 
   return ParsedNotificationEvent(
@@ -97,16 +109,19 @@ ParsedNotificationEvent? _parseRaiffeisen(CaptureRecord record) {
 // label says which underlying source paid, used to resolve [account]; an
 // unrecognized label still produces an event (account left null) rather
 // than being dropped, since it's still a real charge.
-final _walletAmountAndLabel = RegExp(r'^RON([\d.]+) with (.+)$');
+//
+// Matched per line rather than against the whole body, so an extra line
+// Wallet appends doesn't stop the match.
+final _walletAmountAndLabel = RegExp(
+  r'^RON\s?' + _amount + r' with (.+)$',
+  multiLine: true,
+);
 
-ParsedNotificationEvent? _parseGoogleWallet(CaptureRecord record) {
-  final body = record.body;
-  if (body == null) return null;
-
+ParsedNotificationEvent? _parseGoogleWallet(CaptureRecord record, String body) {
   final match = _walletAmountAndLabel.firstMatch(body);
   if (match == null) return null;
 
-  final amount = double.tryParse(match.group(1)!);
+  final amount = _parseAmount(match.group(1)!);
   if (amount == null) return null;
 
   final label = match.group(2)!.trim();

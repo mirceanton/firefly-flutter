@@ -9,6 +9,7 @@ class CaptureRecord {
     this.title,
     this.text,
     this.bigText,
+    this.textLines = const [],
   });
 
   final DateTime timestamp;
@@ -17,13 +18,25 @@ class CaptureRecord {
   final String? text;
   final String? bigText;
 
+  /// InboxStyle notifications (several messages bundled into one) carry
+  /// their real content here, with [text] reduced to a summary like
+  /// "2 new transactions".
+  final List<String> textLines;
+
   /// `text` and `bigText` are identical whenever both are present — this is
-  /// whichever one exists, the field the per-app parsers match against.
-  String? get body {
-    final t = text?.trim();
-    if (t != null && t.isNotEmpty) return t;
-    final big = bigText?.trim();
-    return (big != null && big.isNotEmpty) ? big : null;
+  /// whichever one exists.
+  String? get body => bodies.firstOrNull;
+
+  /// Every non-empty text field worth matching a parser against, fullest
+  /// first: `bigText` can hold the untruncated message when `text` is
+  /// cut short, and `textLines` covers bundled notifications.
+  List<String> get bodies {
+    final seen = <String>{};
+    return [
+      for (final candidate in [bigText, text, ...textLines])
+        if (candidate != null && candidate.trim().isNotEmpty)
+          if (seen.add(candidate.trim())) candidate.trim(),
+    ];
   }
 
   bool get isEmpty => (title == null || title!.trim().isEmpty) && body == null;
@@ -35,6 +48,10 @@ class CaptureRecord {
       title: json['title'] as String?,
       text: json['text'] as String?,
       bigText: json['bigText'] as String?,
+      textLines: [
+        for (final line in (json['textLines'] as List<dynamic>? ?? const []))
+          if (line is String) line,
+      ],
     );
   }
 }
