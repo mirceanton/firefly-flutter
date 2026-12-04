@@ -183,7 +183,7 @@ jobs:
       # drafts instead (mutable regardless of publish state) and published
       # explicitly in the next step, after every asset has landed.
       - name: Create release and upload assets
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           generate_release_notes: true
           prerelease: ${{ steps.version.outputs.prerelease }}
